@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import Places from './Places';
 
 const nearbyResults = [
@@ -35,13 +35,43 @@ const nearbyResults = [
     dist: 650,
     point: { lon: -78.79, lat: 35.69 },
   },
+  {
+    xid: 'hindu-temple-one',
+    name: 'Sri Venkateswara Hindu Temple',
+    rate: '2',
+    kinds: 'interesting_places,religion,hindu_temples',
+    dist: 1800,
+    point: { lon: -78.83, lat: 35.73 },
+  },
+  {
+    xid: 'church-one',
+    name: 'St. Mary Church',
+    rate: '2',
+    kinds: 'interesting_places,religion,churches',
+    dist: 900,
+    point: { lon: -78.84, lat: 35.74 },
+  },
 ];
 
 describe('Places', () => {
   let getCurrentPosition;
   let originalFetch;
+  let originalIntersectionObserver;
+  let intersectionObservers;
 
   beforeEach(() => {
+    intersectionObservers = [];
+    originalIntersectionObserver = window.IntersectionObserver;
+    window.IntersectionObserver = jest.fn((callback) => {
+      const observer = {
+        observe: jest.fn(),
+        disconnect: jest.fn(),
+        callback,
+      };
+      intersectionObservers.push(observer);
+      return observer;
+    });
+    localStorage.removeItem('portfolio_theme_location');
     getCurrentPosition = jest.fn();
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
@@ -56,6 +86,11 @@ describe('Places', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+    if (originalIntersectionObserver) {
+      window.IntersectionObserver = originalIntersectionObserver;
+    } else {
+      delete window.IntersectionObserver;
+    }
     jest.restoreAllMocks();
   });
 
@@ -69,6 +104,10 @@ describe('Places', () => {
     expect(screen.getByText('Riverside Park')).toBeInTheDocument();
     expect(screen.getByText('Downtown Theater')).toBeInTheDocument();
     expect(screen.getByText('Historic River Walk')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Popular places near you' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All places' })).toBeInTheDocument();
     expect(screen.getByText('35.700°, -78.800° · Within 1 mile')).toBeInTheDocument();
     expect(screen.getByLabelText('Search radius')).toHaveValue('1');
     [1, 10, 15, 20, 30, 40, 50, 60, 100].forEach((miles) => {
@@ -78,6 +117,7 @@ describe('Places', () => {
         })
       ).toBeInTheDocument();
     });
+
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/places',
       expect.objectContaining({
@@ -106,6 +146,38 @@ describe('Places', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Parks' }));
     expect(screen.getByText('Riverside Park')).toBeInTheDocument();
     expect(screen.queryByText('Downtown Theater')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hindu Temples' }));
+    expect(screen.getByText('Sri Venkateswara Hindu Temple')).toBeInTheDocument();
+    expect(screen.queryByText('Riverside Park')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Churches' }));
+    expect(screen.getByText('St. Mary Church')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Sri Venkateswara Hindu Temple')
+    ).not.toBeInTheDocument();
+  });
+
+  it('reuses saved browser coordinates without requesting location again', async () => {
+    localStorage.setItem(
+      'portfolio_theme_location',
+      JSON.stringify({ latitude: 35.7, longitude: -78.8 })
+    );
+    render(<Places />);
+
+    expect(await screen.findByText('City History Museum')).toBeInTheDocument();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/places',
+      expect.objectContaining({
+        body: JSON.stringify({
+          action: 'nearby',
+          latitude: 35.7,
+          longitude: -78.8,
+          radiusMiles: 1,
+        }),
+      })
+    );
   });
 
   it('refetches places when the search radius changes', async () => {
@@ -170,6 +242,52 @@ describe('Places', () => {
       'https://en.wikipedia.org/wiki/Local_history'
     );
     expect(global.fetch.mock.calls[1][1].body).toContain('"action":"details"');
+  });
+
+  it('loads a card thumbnail on approach and reuses details when opened', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(nearbyResults),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            preview: { source: 'https://images.example.com/city-museum.jpg' },
+            wikipedia_extracts: { text: 'A museum about local history.' },
+          }),
+      });
+
+    render(<Places />);
+    await screen.findByText('City History Museum');
+
+    const museumCard = screen
+      .getByRole('heading', { name: 'City History Museum' })
+      .closest('article');
+    const thumbnail = museumCard.querySelector('.place-thumbnail');
+    const observer = intersectionObservers.find((candidate) =>
+      candidate.observe.mock.calls.some(([target]) => target === thumbnail)
+    );
+    act(() => observer.callback([{ isIntersecting: true }]));
+
+    expect(
+      await screen.findByRole('img', {
+        name: 'Preview of City History Museum',
+      })
+    ).toHaveAttribute('src', 'https://images.example.com/city-museum.jpg');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Details & description' })[0]
+    );
+    expect(
+      await screen.findByText('A museum about local history.')
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('explains when the Places endpoint returns the app HTML instead of JSON', async () => {
@@ -245,7 +363,7 @@ describe('Places', () => {
       target: { value: '-78.7811' },
     });
     fireEvent.submit(
-      screen.getByRole('form', { name: 'Search nearby places by coordinates' })
+      screen.getByRole('form', { name: 'Search places by coordinates' })
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(

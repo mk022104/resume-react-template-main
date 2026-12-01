@@ -56,7 +56,6 @@ test('changes navigation color after scrolling', () => {
 });
 
 test('returns navigation to its normal background when a link is clicked', () => {
-  const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   render(
     <MemoryRouter initialEntries={['/about']}>
       <Navbar />
@@ -67,13 +66,72 @@ test('returns navigation to its normal background when a link is clicked', () =>
   fireEvent.scroll(window);
   fireEvent.click(screen.getByRole('link', { name: 'Services' }));
 
-  expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
   expect(
     screen.getByRole('navigation', { name: 'Primary navigation' })
   ).not.toHaveClass('primary-nav--scrolled');
 
-  scrollTo.mockRestore();
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+});
+
+test('mobile navigation lands on the selected page content', async () => {
+  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+  const originalGeolocationDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    'geolocation'
+  );
+  const scrollIntoView = jest.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView,
+  });
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition: (success, error) => error({ code: 1 }),
+    },
+  });
+
+  render(
+    <MemoryRouter initialEntries={['/about']}>
+      <Navbar />
+    </MemoryRouter>
+  );
+
+  const menuButton = screen.getByRole('button', {
+    name: 'Open navigation menu',
+  });
+  fireEvent.click(menuButton);
+  fireEvent.click(screen.getByRole('link', { name: 'Weather' }));
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Weather, right where you are.',
+    })
+  ).toBeInTheDocument();
+  await screen.findByRole('alert');
+  expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    behavior: 'smooth',
+    block: 'start',
+  });
+
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: originalScrollIntoView,
+    });
+  } else {
+    delete HTMLElement.prototype.scrollIntoView;
+  }
+  if (originalGeolocationDescriptor) {
+    Object.defineProperty(
+      navigator,
+      'geolocation',
+      originalGeolocationDescriptor
+    );
+  } else {
+    delete navigator.geolocation;
+  }
 });
 
 test('updates page title and description for the current route', () => {

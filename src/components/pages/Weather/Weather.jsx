@@ -8,9 +8,32 @@ import {
   FaSnowflake,
   FaSun,
 } from 'react-icons/fa';
+import { getBrowserLocation } from '../../common/browserLocation';
 import './Weather.css';
 
 const WEATHER_REFRESH_INTERVAL = 15 * 60 * 1000;
+const WEATHER_RETRY_DELAYS = [500, 1500];
+const WEATHER_CACHE_KEY = 'portfolio_weather_forecast';
+const HOURLY_FORECAST_FIELDS = [
+  'temperature_2m',
+  'precipitation_probability',
+  'weather_code',
+  'wind_speed_10m',
+];
+const CURRENT_FORECAST_FIELDS = [
+  'temperature_2m',
+  'relative_humidity_2m',
+  'apparent_temperature',
+  'precipitation',
+  'weather_code',
+  'wind_speed_10m',
+];
+const DAILY_FORECAST_FIELDS = [
+  'weather_code',
+  'temperature_2m_max',
+  'temperature_2m_min',
+  'precipitation_probability_max',
+];
 
 const WEATHER_CODES = {
   0: { label: 'Clear sky', Icon: FaSun },
@@ -79,9 +102,159 @@ const formatHour = (time) =>
 const formatTemperature = (temperature, unit) =>
   Math.round(unit === 'celsius' ? ((temperature - 32) * 5) / 9 : temperature);
 
+const isCompleteForecast = (data) => {
+  const dailyTimes = data?.daily?.time;
+  const hourlyTimes = data?.hourly?.time;
+  return Boolean(
+    typeof data?.current?.time === 'string' &&
+      CURRENT_FORECAST_FIELDS.every((field) =>
+        Number.isFinite(data.current[field])
+      ) &&
+      Array.isArray(dailyTimes) &&
+      dailyTimes.length === 4 &&
+      DAILY_FORECAST_FIELDS.every(
+        (field) =>
+          Array.isArray(data.daily[field]) &&
+          data.daily[field].length === dailyTimes.length
+      ) &&
+      Array.isArray(hourlyTimes) &&
+      HOURLY_FORECAST_FIELDS.every(
+        (field) =>
+          Array.isArray(data.hourly[field]) &&
+          data.hourly[field].length === hourlyTimes.length
+      )
+  );
+};
+
+const getCachedForecast = (coordinates) => {
+  try {
+    const cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY));
+    if (
+      cached?.latitude === coordinates.latitude &&
+      cached?.longitude === coordinates.longitude &&
+      Number.isFinite(cached.updatedAt) &&
+      isCompleteForecast(cached.forecast)
+    ) {
+      return {
+        forecast: cached.forecast,
+        updatedAt: new Date(cached.updatedAt),
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const saveCachedForecast = (coordinates, forecast, updatedAt) => {
+  try {
+    localStorage.setItem(
+      WEATHER_CACHE_KEY,
+      JSON.stringify({
+        ...coordinates,
+        updatedAt: updatedAt.getTime(),
+        forecast,
+      })
+    );
+  } catch {
+    // Keep the forecast available in memory if storage is unavailable.
+  }
+};
+
+const formatUpdatedAt = (date) =>
+  new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+
+const waitForRetry = (delay, signal) =>
+  new Promise((resolve, reject) => {
+    const onAbort = () => {
+      window.clearTimeout(timeout);
+      signal.removeEventListener('abort', onAbort);
+      const error = new Error('Weather request was cancelled.');
+      error.name = 'AbortError';
+      reject(error);
+    };
+    const timeout = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delay);
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
+  });
+
+const fetchWeatherForecast = async (url, signal, retry = 0) => {
+  const response = await fetch(url, { signal });
+  if (response.status === 503) {
+    if (retry < WEATHER_RETRY_DELAYS.length) {
+      await waitForRetry(WEATHER_RETRY_DELAYS[retry], signal);
+      return fetchWeatherForecast(url, signal, retry + 1);
+    }
+    throw new Error(
+      'The weather service is temporarily overloaded. Please try again shortly.'
+    );
+  }
+  if (!response.ok) {
+    throw new Error(`Weather service returned an error (${response.status}).`);
+  }
+  return response.json();
+};
+
+const fetchAirQuality = async (coordinates, signal) => {
+  const params = new URLSearchParams({
+    latitude: coordinates.latitude,
+    longitude: coordinates.longitude,
+    current: 'us_aqi,pm2_5,pm10',
+    timezone: 'auto',
+  });
+  const response = await fetch(
+    `https://air-quality-api.open-meteo.com/v1/air-quality?${params}`,
+    { signal }
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Air quality service returned an error (${response.status}).`
+    );
+  }
+
+  const data = await response.json();
+  if (!Number.isFinite(data?.current?.us_aqi)) {
+    throw new Error('Air quality service returned incomplete data.');
+  }
+  return {
+    usAqi: data.current.us_aqi,
+    pm25: data.current.pm2_5,
+    pm10: data.current.pm10,
+  };
+};
+
+const getUvLevel = (value) => {
+  if (value <= 2) return 'Low';
+  if (value < 6) return 'Moderate';
+  if (value < 8) return 'High';
+  if (value < 11) return 'Very high';
+  return 'Extreme';
+};
+
+const getAqiLevel = (value) => {
+  if (value <= 50) return 'Good';
+  if (value <= 100) return 'Moderate';
+  if (value <= 150) return 'Unhealthy for sensitive groups';
+  if (value <= 200) return 'Unhealthy';
+  if (value <= 300) return 'Very unhealthy';
+  return 'Hazardous';
+};
+
 const Weather = () => {
   const [coordinates, setCoordinates] = useState(null);
   const [weather, setWeather] = useState(null);
+  const [airQuality, setAirQuality] = useState(null);
+  const [airQualityError, setAirQualityError] = useState('');
+  const [isAirQualityLoading, setIsAirQualityLoading] = useState(false);
   const [status, setStatus] = useState('locating');
   const [errorMessage, setErrorMessage] = useState('');
   const [temperatureUnit, setTemperatureUnit] = useState('fahrenheit');
@@ -93,6 +266,9 @@ const Weather = () => {
 
   const requestLocation = useCallback(() => {
     setWeather(null);
+    setAirQuality(null);
+    setAirQualityError('');
+    setIsAirQualityLoading(false);
     setCoordinates(null);
     setErrorMessage('');
     setLastUpdated(null);
@@ -100,25 +276,26 @@ const Weather = () => {
     hasLoadedWeather.current = false;
     setStatus('locating');
 
-    if (!navigator.geolocation) {
-      setErrorMessage(
-        'Location is not available in this browser. Try a current browser over a secure connection.'
-      );
-      setStatus('error');
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: { latitude, longitude } }) => {
-        setCoordinates({ latitude, longitude });
+    getBrowserLocation({
+      enableHighAccuracy: true,
+      maximumAge: 600000,
+      timeout: 10000,
+    })
+      .then((location) => {
+        setCoordinates(location);
         setStatus('loading');
-      },
-      (error) => {
+      })
+      .catch((error) => {
+        if (error.message === 'Browser location is unavailable.') {
+          setErrorMessage(
+            'Location is not available in this browser. Try a current browser over a secure connection.'
+          );
+          setStatus('error');
+          return;
+        }
         setErrorMessage(describeLocationError(error));
         setStatus('error');
-      },
-      { enableHighAccuracy: true, maximumAge: 600000, timeout: 10000 }
-    );
+      });
   }, []);
 
   useEffect(() => {
@@ -140,11 +317,20 @@ const Weather = () => {
     if (!coordinates) return undefined;
 
     const controller = new AbortController();
+    const cachedForecast = getCachedForecast(coordinates);
+    if (cachedForecast) {
+      setWeather(cachedForecast.forecast);
+      hasLoadedWeather.current = true;
+      setLastUpdated(cachedForecast.updatedAt);
+      setStatus('ready');
+      setIsRefreshing(true);
+    }
+
     const params = new URLSearchParams({
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
       current:
-        'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+        'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,uv_index',
       hourly:
         'temperature_2m,precipitation_probability,weather_code,wind_speed_10m',
       daily:
@@ -156,38 +342,19 @@ const Weather = () => {
       forecast_days: '4',
     });
 
-    fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Weather service returned an error (${response.status}).`);
-        }
-        return response.json();
-      })
+    fetchWeatherForecast(
+      `https://api.open-meteo.com/v1/forecast?${params}`,
+      controller.signal
+    )
       .then((data) => {
-        const hourlyFields = [
-          'temperature_2m',
-          'precipitation_probability',
-          'weather_code',
-          'wind_speed_10m',
-        ];
-        const hasHourlyForecast =
-          data.hourly?.time?.length &&
-          hourlyFields.every(
-            (field) => data.hourly[field]?.length === data.hourly.time.length
-          );
-        if (
-          !data.current ||
-          !data.daily ||
-          data.daily.time?.length !== 4 ||
-          !hasHourlyForecast
-        ) {
+        if (!isCompleteForecast(data) || !Number.isFinite(data?.current?.uv_index)) {
           throw new Error('The weather service returned incomplete forecast data.');
         }
+        const updatedAt = new Date();
+        saveCachedForecast(coordinates, data, updatedAt);
         setWeather(data);
         hasLoadedWeather.current = true;
-        setLastUpdated(new Date());
+        setLastUpdated(updatedAt);
         setErrorMessage('');
         setIsRefreshing(false);
         setStatus('ready');
@@ -197,6 +364,21 @@ const Weather = () => {
         setErrorMessage(error.message || 'Weather data could not be loaded.');
         setIsRefreshing(false);
         if (!hasLoadedWeather.current) setStatus('error');
+      });
+
+    setAirQuality(null);
+    setAirQualityError('');
+    setIsAirQualityLoading(true);
+    fetchAirQuality(coordinates, controller.signal)
+      .then((data) => {
+        setAirQuality(data);
+        setIsAirQualityLoading(false);
+      })
+      .catch((error) => {
+        if (error.name === 'AbortError') return;
+        setAirQuality(null);
+        setAirQualityError('Air quality data is currently unavailable.');
+        setIsAirQualityLoading(false);
       });
 
     const refreshInterval = window.setInterval(() => {
@@ -321,10 +503,7 @@ const Weather = () => {
                 °
                 <span aria-hidden="true"> · </span>
                 Updated{' '}
-                {new Intl.DateTimeFormat('en-US', {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                }).format(lastUpdated)}
+                {formatUpdatedAt(lastUpdated)}
               </p>
             </div>
             <div className="weather-highlights" aria-label="Current conditions">
@@ -342,6 +521,50 @@ const Weather = () => {
                 label="Rain"
                 value={`${weather.current.precipitation.toFixed(2)} in`}
                 icon="⌁"
+              />
+              <WeatherMetric
+                label="UV index"
+                value={
+                  Number.isFinite(weather.current.uv_index)
+                    ? `${weather.current.uv_index.toFixed(1)} · ${getUvLevel(
+                        weather.current.uv_index
+                      )}`
+                    : 'Unavailable'
+                }
+                detail={
+                  Number.isFinite(weather.current.uv_index)
+                    ? ''
+                    : 'UV index is not available in this forecast.'
+                }
+                icon="☀"
+              />
+              <WeatherMetric
+                label="Air quality"
+                value={
+                  isAirQualityLoading
+                    ? 'Loading…'
+                    : airQuality
+                      ? `${Math.round(airQuality.usAqi)} · ${getAqiLevel(
+                          airQuality.usAqi
+                        )}`
+                      : 'Unavailable'
+                }
+                detail={
+                  airQuality
+                    ? [
+                        `US AQI`,
+                        Number.isFinite(airQuality.pm25)
+                          ? `PM2.5 ${airQuality.pm25.toFixed(1)} μg/m³`
+                          : null,
+                        Number.isFinite(airQuality.pm10)
+                          ? `PM10 ${airQuality.pm10.toFixed(1)} μg/m³`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : airQualityError
+                }
+                icon="◉"
               />
             </div>
           </div>
@@ -481,14 +704,15 @@ const Weather = () => {
               </section>
             ) : null}
             <p className="weather-attribution">
-              Forecast updates every 15 minutes by{' '}
+              Weather and air-quality data by{' '}
               <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
                 Open-Meteo
               </a>
             </p>
             {errorMessage ? (
               <p className="weather-refresh-error" role="status">
-                The latest refresh failed. Showing the last available forecast.
+                The latest update failed. Showing the forecast last updated{' '}
+                {formatUpdatedAt(lastUpdated)}.
               </p>
             ) : null}
           </section>
@@ -498,7 +722,7 @@ const Weather = () => {
   );
 };
 
-const WeatherMetric = ({ label, value, icon }) => (
+const WeatherMetric = ({ label, value, detail, icon }) => (
   <div className="weather-metric">
     <span className="weather-metric-icon" aria-hidden="true">
       {icon}
@@ -506,6 +730,7 @@ const WeatherMetric = ({ label, value, icon }) => (
     <div>
       <p>{label}</p>
       <strong>{value}</strong>
+      {detail ? <small>{detail}</small> : null}
     </div>
   </div>
 );

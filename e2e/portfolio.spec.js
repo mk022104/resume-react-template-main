@@ -48,6 +48,95 @@ test.describe('Portfolio application', () => {
     await expect(page.getByText('984-377-1236', { exact: true }).first()).toBeVisible();
   });
 
+  test('keeps nearby-place controls within narrow mobile layouts', async ({
+    page,
+  }) => {
+    const nearbyPlaces = [
+      {
+        xid: 'mobile-museum',
+        name: 'Local History Museum',
+        rate: '3',
+        kinds: 'interesting_places,museums',
+        dist: 850,
+        point: { lon: -78.8, lat: 35.7 },
+      },
+      {
+        xid: 'mobile-park',
+        name: 'Riverside Park',
+        rate: '2',
+        kinds: 'interesting_places,parks,natural',
+        dist: 1200,
+        point: { lon: -78.81, lat: 35.71 },
+      },
+    ];
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'portfolio_theme_location',
+        JSON.stringify({ latitude: 35.7, longitude: -78.8 })
+      );
+    });
+    await page.route('**/api/places', async (route) => {
+      const request = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          request.action === 'nearby'
+            ? nearbyPlaces
+            : {
+                xid: request.xid,
+                name: 'Local place',
+                wikipedia: 'https://en.wikipedia.org/wiki/Local_place',
+                otm: 'https://opentripmap.com/en/card/mobile-place',
+                wikipedia_extracts: { text: 'A nearby place.' },
+              }
+        ),
+      });
+    });
+    await openPortfolio(page, '/places');
+
+    const refreshButton = page.getByRole('button', { name: 'Refresh places' });
+    await expect(refreshButton).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Popular nearby places' })
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Details & description' })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('link', { name: /Read on Wikipedia/ })
+    ).toBeVisible();
+    const results = page.locator('.places-results');
+    const actionControls = page.locator(
+      '.places-category, .place-map-link, .place-details-toggle, .place-detail-links a'
+    );
+
+    for (const width of [280, 300, 320, 360, 375, 390, 430, 640, 700, 767]) {
+      await page.setViewportSize({ width, height: 780 });
+      const resultsBounds = await results.boundingBox();
+      expect(resultsBounds).not.toBeNull();
+
+      for (let index = 0; index < (await actionControls.count()); index += 1) {
+        const bounds = await actionControls.nth(index).boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds.x).toBeGreaterThanOrEqual(resultsBounds.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(
+          resultsBounds.x + resultsBounds.width
+        );
+      }
+
+      const buttonBounds = await refreshButton.boundingBox();
+      const pageBounds = await page.locator('.places-page').boundingBox();
+      expect(buttonBounds).not.toBeNull();
+      expect(pageBounds).not.toBeNull();
+      expect(buttonBounds.x).toBeGreaterThanOrEqual(pageBounds.x);
+      expect(buttonBounds.x + buttonBounds.width).toBeLessThanOrEqual(
+        pageBounds.x + pageBounds.width
+      );
+    }
+  });
+
   test('filters services and opens portfolio experience details', async ({ page }) => {
     await openPortfolio(page, '/services');
 

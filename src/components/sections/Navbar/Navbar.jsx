@@ -77,9 +77,11 @@ const RouteMetadata = () => {
 
 const Navbar = () => {
   const { navigation } = usePortfolioData();
+  const { pathname } = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const menuButtonRef = useRef(null);
+  const previousPathnameRef = useRef(pathname);
 
   useEffect(() => {
     const updateScrolledState = () => setIsScrolled(window.scrollY > 24);
@@ -88,6 +90,17 @@ const Navbar = () => {
 
     return () => window.removeEventListener('scroll', updateScrolledState);
   }, []);
+
+  useEffect(() => {
+    if (previousPathnameRef.current === pathname) return;
+    previousPathnameRef.current = pathname;
+    setIsMenuOpen(false);
+    setIsScrolled(false);
+    const mainContent = document.getElementById('main-content');
+    if (typeof mainContent?.scrollIntoView === 'function') {
+      mainContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [pathname]);
 
   const closeMenuOnEscape = (event) => {
     if (event.key === 'Escape' && isMenuOpen) {
@@ -99,7 +112,6 @@ const Navbar = () => {
   const handleNavigationSelect = () => {
     setIsMenuOpen(false);
     setIsScrolled(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (

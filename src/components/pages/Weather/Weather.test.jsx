@@ -12,6 +12,7 @@ const forecast = {
     precipitation: 0,
     weather_code: 0,
     wind_speed_10m: 13.5,
+    uv_index: 3.2,
   },
   daily: {
     time: ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'],
@@ -38,26 +39,42 @@ const forecast = {
   },
 };
 
+const airQuality = {
+  current: {
+    us_aqi: 38,
+    pm2_5: 6.4,
+    pm10: 10.1,
+  },
+};
+
 describe('Weather', () => {
   let getCurrentPosition;
   let originalFetch;
 
   beforeEach(() => {
+    localStorage.removeItem('portfolio_theme_location');
+    localStorage.removeItem('portfolio_weather_forecast');
     getCurrentPosition = jest.fn();
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: { getCurrentPosition },
     });
     originalFetch = global.fetch;
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve(forecast),
-    });
+    global.fetch = jest.fn((url) =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            url.includes('air-quality-api') ? airQuality : forecast
+          ),
+      })
+    );
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
     jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   it('uses browser coordinates to show real-time conditions and a four-day forecast', async () => {
@@ -67,9 +84,25 @@ describe('Weather', () => {
     const { container } = render(<Weather />);
 
     expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    expect(
+      JSON.parse(localStorage.getItem('portfolio_weather_forecast'))
+    ).toEqual(
+      expect.objectContaining({
+        latitude: 35.7,
+        longitude: -78.8,
+        forecast: expect.objectContaining({
+          current: expect.objectContaining({ weather_code: 0 }),
+        }),
+      })
+    );
     expect(screen.getByText('35.700°, -78.800°')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '4-day forecast' })).toBeInTheDocument();
     expect(screen.getByText(/Feels like/)).toHaveTextContent('Feels like 42°');
+    expect(screen.getByText('3.2 · Moderate')).toBeInTheDocument();
+    expect(await screen.findByText('38 · Good')).toBeInTheDocument();
+    expect(
+      screen.getByText('US AQI · PM2.5 6.4 μg/m³ · PM10 10.1 μg/m³')
+    ).toBeInTheDocument();
     expect(container.querySelector('.weather-temperature')).toHaveTextContent(
       '52°'
     );
@@ -82,6 +115,10 @@ describe('Weather', () => {
     expect(global.fetch.mock.calls[0][0]).toContain(
       'hourly=temperature_2m%2Cprecipitation_probability%2Cweather_code%2Cwind_speed_10m'
     );
+    expect(global.fetch.mock.calls[0][0]).toContain('uv_index');
+    expect(
+      global.fetch.mock.calls[1][0]
+    ).toContain('air-quality-api.open-meteo.com');
 
     const celsiusButton = screen.getByRole('button', { name: 'Celsius' });
     fireEvent.click(celsiusButton);
@@ -101,6 +138,114 @@ describe('Weather', () => {
     );
   });
 
+  it('reuses saved browser coordinates without requesting location again', async () => {
+    localStorage.setItem(
+      'portfolio_theme_location',
+      JSON.stringify({ latitude: 35.7, longitude: -78.8 })
+    );
+    render(<Weather />);
+
+    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(global.fetch.mock.calls[0][0]).toContain('latitude=35.7');
+    expect(global.fetch.mock.calls[0][0]).toContain('longitude=-78.8');
+  });
+
+  it('retries an overloaded weather service and loads the forecast when it recovers', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    let forecastAttempts = 0;
+    global.fetch.mockImplementation((url) => {
+      if (url.includes('air-quality-api')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(airQuality),
+        });
+      }
+      forecastAttempts += 1;
+      return Promise.resolve(
+        forecastAttempts === 1
+          ? { ok: false, status: 503 }
+          : {
+              ok: true,
+              json: () => Promise.resolve(forecast),
+            }
+      );
+    });
+    render(<Weather />);
+
+    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    expect(forecastAttempts).toBe(2);
+  });
+
+  it('keeps the forecast visible when air quality data is unavailable', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    global.fetch.mockImplementation((url) =>
+      Promise.resolve(
+        url.includes('air-quality-api')
+          ? { ok: false, status: 503 }
+          : {
+              ok: true,
+              json: () => Promise.resolve(forecast),
+            }
+      )
+    );
+    render(<Weather />);
+
+    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    expect(
+      await screen.findByText('Air quality data is currently unavailable.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '4-day forecast' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows a temporary-unavailable message when the weather service stays overloaded', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    global.fetch.mockResolvedValue({ ok: false, status: 503 });
+    render(<Weather />);
+
+    expect(
+      await screen.findByRole(
+        'alert',
+        {},
+        { timeout: 5000 }
+      )
+    ).toHaveTextContent('The weather service is temporarily overloaded');
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows the saved forecast for the same coordinates when Open-Meteo stays unavailable', async () => {
+    localStorage.setItem(
+      'portfolio_theme_location',
+      JSON.stringify({ latitude: 35.7, longitude: -78.8 })
+    );
+    localStorage.setItem(
+      'portfolio_weather_forecast',
+      JSON.stringify({
+        latitude: 35.7,
+        longitude: -78.8,
+        updatedAt: new Date('2026-12-01T10:00:00Z').getTime(),
+        forecast,
+      })
+    );
+    global.fetch.mockResolvedValue({ ok: false, status: 503 });
+    render(<Weather />);
+
+    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    expect(
+      await screen.findByText(/Showing the forecast last updated/, {}, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(screen.getByText('35.700°, -78.800°')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+  });
+
   it('explains denied location permission and retries on request', async () => {
     getCurrentPosition.mockImplementation((success, error) =>
       error({ code: 1 })
@@ -117,7 +262,7 @@ describe('Weather', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledTimes(2);
     });
     expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
   });
@@ -132,28 +277,30 @@ describe('Weather', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh weather' }));
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch).toHaveBeenCalledTimes(4);
     });
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
   it('automatically refreshes forecast data every 15 minutes', async () => {
-    const intervalSpy = jest.spyOn(window, 'setInterval');
+    jest.useFakeTimers();
     getCurrentPosition.mockImplementation((success) =>
       success({ coords: { latitude: 35.7, longitude: -78.8 } })
     );
     render(<Weather />);
 
-    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
-    const refreshInterval = intervalSpy.mock.calls.find(
-      ([, delay]) => delay === 15 * 60 * 1000
-    );
-    expect(refreshInterval).toBeDefined();
-
-    act(() => refreshInterval[0]());
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
+    expect(await screen.findAllByText('Clear sky')).toHaveLength(2);
+    act(() => jest.advanceTimersByTime(15 * 60 * 1000));
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(4);
+    });
+    jest.useRealTimers();
   });
 
   it('shows hourly conditions from the current hour through midnight and for selected future days', async () => {

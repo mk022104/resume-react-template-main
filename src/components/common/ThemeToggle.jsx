@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  THEME_LOCATION_KEY,
   THEME_STORAGE_KEY,
   DAY_START_HOUR,
   NIGHT_START_HOUR,
 } from '../../constants';
+import { getBrowserLocation, getStoredLocation } from './browserLocation';
+
+export { getStoredLocation };
 
 export const getTimeBasedTheme = (date = new Date()) => {
   const hour = date.getHours();
@@ -118,21 +120,6 @@ export const getSolarTheme = (
   return 'dark';
 };
 
-export const getStoredLocation = () => {
-  try {
-    const value = JSON.parse(localStorage.getItem(THEME_LOCATION_KEY));
-    if (
-      Number.isFinite(value?.latitude) &&
-      Number.isFinite(value?.longitude)
-    ) {
-      return value;
-    }
-  } catch {
-    // Fall back to the fixed schedule.
-  }
-  return null;
-};
-
 const storeTheme = (theme) => {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
@@ -163,30 +150,17 @@ export default function ThemeToggle() {
       // Obsolete settings are ignored when storage is unavailable.
     }
 
-    if (location || !navigator.geolocation) return undefined;
+    if (location) return undefined;
 
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const nextLocation = {
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          updatedAt: Date.now(),
-        };
-        try {
-          localStorage.setItem(
-            THEME_LOCATION_KEY,
-            JSON.stringify(nextLocation)
-          );
-        } catch {
-          // Theme continues to use the fallback schedule.
-        }
-        setLocation(nextLocation);
-      },
-      () => {
+    getBrowserLocation({
+      enableHighAccuracy: false,
+      timeout: 10000,
+      maximumAge: 86400000,
+    })
+      .then(setLocation)
+      .catch(() => {
         // Permission denial or unavailable location uses the fixed fallback.
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 86400000 }
-    );
+      });
 
     return undefined;
   }, [location]);

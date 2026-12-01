@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getBrowserLocation } from '../../common/browserLocation';
 import './Places.css';
 
 const DEFAULT_RADIUS_MILES = 1;
@@ -6,7 +7,7 @@ const METERS_PER_MILE = 1609.344;
 const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 
 const CATEGORIES = [
-  { id: 'all', label: 'All nearby places' },
+  { id: 'all', label: 'All places' },
   {
     id: 'attractions',
     label: 'Attractions',
@@ -24,6 +25,12 @@ const CATEGORIES = [
     label: 'Monuments',
     terms: ['monument', 'memorial', 'historic'],
   },
+  {
+    id: 'hindu-temples',
+    label: 'Hindu Temples',
+    terms: ['hindu_temples'],
+  },
+  { id: 'churches', label: 'Churches', terms: ['churches'] },
   { id: 'beaches', label: 'Beaches', terms: ['beach'] },
   {
     id: 'nature',
@@ -77,7 +84,7 @@ const requestPlaces = async (action, values, signal) => {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || 'Nearby places could not be loaded.');
+    throw new Error(data.error || 'Places near you could not be loaded.');
   }
 
   return data;
@@ -131,6 +138,7 @@ const Places = () => {
   const [detailsById, setDetailsById] = useState({});
   const [detailsErrorById, setDetailsErrorById] = useState({});
   const [loadingDetailsId, setLoadingDetailsId] = useState(null);
+  const detailsRequestsRef = useRef({});
 
   useEffect(() => {
     let isActive = true;
@@ -147,20 +155,10 @@ const Places = () => {
     setDetailsById({});
     setDetailsErrorById({});
 
-    if (!navigator.geolocation) {
-      setErrorMessage(
-        'Location is not available in this browser. Enter latitude and longitude below.'
-      );
-      setCanEnterCoordinates(true);
-      setStatus('error');
-      return () => controller.abort();
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: { latitude, longitude } }) => {
+    getBrowserLocation(LOCATION_OPTIONS)
+      .then((currentCoordinates) => {
         if (!isActive) return;
 
-        const currentCoordinates = { latitude, longitude };
         setCoordinates(currentCoordinates);
         setStatus('loading');
 
@@ -179,15 +177,21 @@ const Places = () => {
             setErrorMessage(error.message);
             setStatus('error');
           });
-      },
-      (error) => {
+      })
+      .catch((error) => {
         if (!isActive) return;
+        if (error.message === 'Browser location is unavailable.') {
+          setErrorMessage(
+            'Location is not available in this browser. Enter latitude and longitude below.'
+          );
+          setCanEnterCoordinates(true);
+          setStatus('error');
+          return;
+        }
         setErrorMessage(getLocationError(error));
         setCanEnterCoordinates(true);
         setStatus('error');
-      },
-      LOCATION_OPTIONS
-    );
+      });
 
     return () => {
       isActive = false;
@@ -262,6 +266,23 @@ const Places = () => {
     }
   };
 
+  const loadPlaceDetails = useCallback((place) => {
+    if (detailsRequestsRef.current[place.xid]) {
+      return detailsRequestsRef.current[place.xid];
+    }
+
+    const request = requestPlaces('details', { xid: place.xid })
+      .then((details) => {
+        setDetailsById((current) => ({ ...current, [place.xid]: details }));
+        return details;
+      })
+      .finally(() => {
+        delete detailsRequestsRef.current[place.xid];
+      });
+    detailsRequestsRef.current[place.xid] = request;
+    return request;
+  }, []);
+
   const openPlaceDetails = async (place) => {
     if (expandedPlaceId === place.xid) {
       setExpandedPlaceId(null);
@@ -274,8 +295,7 @@ const Places = () => {
 
     setLoadingDetailsId(place.xid);
     try {
-      const details = await requestPlaces('details', { xid: place.xid });
-      setDetailsById((current) => ({ ...current, [place.xid]: details }));
+      await loadPlaceDetails(place);
     } catch (error) {
       setDetailsErrorById((current) => ({
         ...current,
@@ -335,9 +355,10 @@ const Places = () => {
       </header>
 
       <p className="places-privacy-note">
-        Your browser will ask to use your location. If it is unavailable, you
-        can enter coordinates manually. Coordinates are sent to OpenTripMap to
-        find popular places within {formatRadius(radiusMiles)}.
+        Your browser may ask to use your location the first time. We reuse saved
+        coordinates for weather and places near you. If location is unavailable,
+        you can enter coordinates manually. Coordinates are sent to OpenTripMap
+        to find popular places within {formatRadius(radiusMiles)}.
       </p>
 
       {status === 'locating' || status === 'loading' ? (
@@ -357,7 +378,7 @@ const Places = () => {
             !
           </span>
           <div>
-            <h2>We couldn’t find nearby places yet</h2>
+            <h2>We couldn’t find places near you yet</h2>
             <p>{errorMessage}</p>
             <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>
               Try again
@@ -365,7 +386,7 @@ const Places = () => {
             {canEnterCoordinates ? (
               <form
                 className="places-manual-form"
-                aria-label="Search nearby places by coordinates"
+                aria-label="Search places by coordinates"
                 onSubmit={searchManualCoordinates}
               >
                 <h3>Search with coordinates</h3>
@@ -414,7 +435,7 @@ const Places = () => {
           <div className="places-results-heading">
             <div>
               <p className="places-eyebrow">AROUND YOUR LOCATION</p>
-              <h2 id="places-results-title">Popular nearby places</h2>
+              <h2 id="places-results-title">Popular places near you</h2>
               {coordinates ? (
                 <p className="places-coordinates">
                   {coordinates.latitude.toFixed(3)}°,{' '}
@@ -483,14 +504,26 @@ const Places = () => {
                           </span>
                         ) : null}
                       </div>
-                      <h3>{place.name || 'Nearby place'}</h3>
-                      {kinds.length ? (
-                        <ul className="place-kinds" aria-label="Place categories">
-                          {kinds.map((kind) => (
-                            <li key={kind}>{formatKind(kind)}</li>
-                          ))}
-                        </ul>
-                      ) : null}
+                      <div className="place-card-summary">
+                        <PlaceThumbnail
+                          place={place}
+                          details={details}
+                          onLoadDetails={loadPlaceDetails}
+                        />
+                        <div className="place-card-main">
+                          <h3>{place.name || 'Nearby place'}</h3>
+                          {kinds.length ? (
+                            <ul
+                              className="place-kinds"
+                              aria-label="Place categories"
+                            >
+                              {kinds.map((kind) => (
+                                <li key={kind}>{formatKind(kind)}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      </div>
                       <div className="place-card-actions">
                         {mapUrl ? (
                           <a
@@ -590,7 +623,7 @@ const Places = () => {
               <span aria-hidden="true">⌖</span>
               <h3>
                 {places.length
-                  ? 'No nearby places in this category'
+                  ? 'No places in this category'
                   : 'No popular places found nearby'}
               </h3>
               <p>
@@ -610,6 +643,77 @@ const Places = () => {
         </section>
       ) : null}
     </section>
+  );
+};
+
+const PlaceThumbnail = ({ place, details, onLoadDetails }) => {
+  const thumbnailRef = useRef(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isUnavailable, setIsUnavailable] = useState(false);
+  const imageUrl = [
+    place.preview?.source,
+    place.image,
+    details?.preview?.source,
+    details?.image,
+  ].find((source) => typeof source === 'string' && source.startsWith('https://'));
+
+  useEffect(() => {
+    if (imageUrl || details || isUnavailable) return undefined;
+
+    const thumbnail = thumbnailRef.current;
+    if (!thumbnail) return undefined;
+
+    let isActive = true;
+    const loadDetails = () => {
+      setIsLoading(true);
+      onLoadDetails(place)
+        .catch(() => {
+          if (isActive) setIsUnavailable(true);
+        })
+        .finally(() => {
+          if (isActive) setIsLoading(false);
+        });
+    };
+
+    if (typeof window.IntersectionObserver !== 'function') {
+      loadDetails();
+      return () => {
+        isActive = false;
+      };
+    }
+
+    const observer = new window.IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadDetails();
+    }, { rootMargin: '120px' });
+    observer.observe(thumbnail);
+
+    return () => {
+      isActive = false;
+      observer.disconnect();
+    };
+  }, [details, imageUrl, isUnavailable, onLoadDetails, place]);
+
+  return (
+    <div className="place-thumbnail" ref={thumbnailRef}>
+      {imageUrl && !isUnavailable ? (
+        <img
+          src={imageUrl}
+          alt={`Preview of ${place.name || 'nearby place'}`}
+          loading="lazy"
+          onError={() => setIsUnavailable(true)}
+        />
+      ) : (
+        <span aria-hidden="true">
+          {isLoading
+            ? 'Loading photo…'
+            : isUnavailable
+              ? 'Photo unavailable'
+              : 'No photo'}
+        </span>
+      )}
+    </div>
   );
 };
 

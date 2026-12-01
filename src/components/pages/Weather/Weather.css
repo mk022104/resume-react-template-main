@@ -212,6 +212,19 @@
   font-size: 0.9rem;
 }
 
+.weather-metric small {
+  display: block;
+  margin-top: 0.2rem;
+  color: #c7d2fe;
+  font-size: 0.58rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.weather-metric > div {
+  min-width: 0;
+}
+
 .weather-forecast {
   margin-top: 2.15rem;
 }
@@ -557,7 +570,7 @@
 
   .weather-highlights {
     width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .weather-metric {
