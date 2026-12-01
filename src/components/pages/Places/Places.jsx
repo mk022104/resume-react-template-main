@@ -1,0 +1,452 @@
+import React, { useEffect, useState } from 'react';
+import './Places.css';
+
+const CATEGORIES = [
+  { id: 'all', label: 'All nearby places' },
+  {
+    id: 'attractions',
+    label: 'Attractions',
+    terms: ['attraction', 'tourist', 'sight', 'architecture', 'cultural'],
+  },
+  { id: 'museums', label: 'Museums', terms: ['museum'] },
+  {
+    id: 'monuments',
+    label: 'Monuments',
+    terms: ['monument', 'memorial', 'historic'],
+  },
+  { id: 'beaches', label: 'Beaches', terms: ['beach'] },
+  {
+    id: 'nature',
+    label: 'Nature',
+    terms: ['natural', 'nature', 'park', 'forest', 'waterfall', 'mountain', 'lake'],
+  },
+  {
+    id: 'viewpoints',
+    label: 'Viewpoints',
+    terms: ['view_point', 'viewpoint', 'observation_point'],
+  },
+];
+
+const LOCATION_OPTIONS = {
+  enableHighAccuracy: true,
+  maximumAge: 300000,
+  timeout: 10000,
+};
+
+const getLocationError = (error) => {
+  if (error.code === 1) {
+    return 'Location access is blocked. Allow location access in your browser settings, then try again.';
+  }
+  if (error.code === 3) {
+    return 'Your location took too long to respond. Check your connection and try again.';
+  }
+  return 'We could not determine your location. Check your browser settings and try again.';
+};
+
+const requestPlaces = async (action, values, signal) => {
+  const response = await fetch('/api/places', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, ...values }),
+    signal,
+  });
+  const contentType = response.headers?.get('content-type') || '';
+  if (contentType.toLowerCase().includes('text/html')) {
+    throw new Error(
+      'The Places API returned a web page instead of JSON. Locally, run `npm run netlify:dev`; on Netlify, verify the Places function is deployed.'
+    );
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    throw new Error(
+      'The Places API returned an unreadable response. Verify that the Netlify Places function is available.'
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Nearby places could not be loaded.');
+  }
+
+  return data;
+};
+
+const formatDistance = (distance) => {
+  if (!Number.isFinite(distance)) return '';
+  return distance < 1000
+    ? `${Math.round(distance)} m away`
+    : `${(distance / 1000).toFixed(1)} km away`;
+};
+
+const formatKind = (kind) =>
+  kind
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const getKinds = (place) =>
+  typeof place.kinds === 'string'
+    ? place.kinds.split(',').map((kind) => kind.trim()).filter(Boolean)
+    : [];
+
+const Places = () => {
+  const [status, setStatus] = useState('locating');
+  const [coordinates, setCoordinates] = useState(null);
+  const [places, setPlaces] = useState([]);
+  const [category, setCategory] = useState('all');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [expandedPlaceId, setExpandedPlaceId] = useState(null);
+  const [detailsById, setDetailsById] = useState({});
+  const [detailsErrorById, setDetailsErrorById] = useState({});
+  const [loadingDetailsId, setLoadingDetailsId] = useState(null);
+
+  useEffect(() => {
+    let isActive = true;
+    const controller = new AbortController();
+
+    setStatus('locating');
+    setCoordinates(null);
+    setPlaces([]);
+    setCategory('all');
+    setErrorMessage('');
+    setExpandedPlaceId(null);
+    setDetailsById({});
+    setDetailsErrorById({});
+
+    if (!navigator.geolocation) {
+      setErrorMessage(
+        'Location is not available in this browser. Try a current browser over a secure connection.'
+      );
+      setStatus('error');
+      return () => controller.abort();
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: { latitude, longitude } }) => {
+        if (!isActive) return;
+
+        const currentCoordinates = { latitude, longitude };
+        setCoordinates(currentCoordinates);
+        setStatus('loading');
+
+        requestPlaces('nearby', currentCoordinates, controller.signal)
+          .then((data) => {
+            if (!Array.isArray(data)) {
+              throw new Error('OpenTripMap returned incomplete place results.');
+            }
+            if (!isActive) return;
+            setPlaces(data.filter((place) => place?.xid));
+            setStatus('ready');
+          })
+          .catch((error) => {
+            if (error.name === 'AbortError' || !isActive) return;
+            setErrorMessage(error.message);
+            setStatus('error');
+          });
+      },
+      (error) => {
+        if (!isActive) return;
+        setErrorMessage(getLocationError(error));
+        setStatus('error');
+      },
+      LOCATION_OPTIONS
+    );
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
+  }, [refreshKey]);
+
+  const openPlaceDetails = async (place) => {
+    if (expandedPlaceId === place.xid) {
+      setExpandedPlaceId(null);
+      return;
+    }
+
+    setExpandedPlaceId(place.xid);
+    setDetailsErrorById((current) => ({ ...current, [place.xid]: '' }));
+    if (detailsById[place.xid]) return;
+
+    setLoadingDetailsId(place.xid);
+    try {
+      const details = await requestPlaces('details', { xid: place.xid });
+      setDetailsById((current) => ({ ...current, [place.xid]: details }));
+    } catch (error) {
+      setDetailsErrorById((current) => ({
+        ...current,
+        [place.xid]: error.message,
+      }));
+    } finally {
+      setLoadingDetailsId(null);
+    }
+  };
+
+  const activeCategory = CATEGORIES.find((item) => item.id === category);
+  const filteredPlaces =
+    category === 'all'
+      ? places
+      : places.filter((place) => {
+          const kinds = getKinds(place).join(',').toLowerCase();
+          return activeCategory.terms.some((term) => kinds.includes(term));
+        });
+
+  return (
+    <section className="places-page" aria-labelledby="places-title">
+      <header className="places-heading">
+        <div>
+          <p className="places-eyebrow">EXPLORE NEAR YOU</p>
+          <h1 id="places-title">Find your next favorite place.</h1>
+          <p className="places-subtitle">
+            Discover popular attractions, museums, monuments, beaches, nature,
+            viewpoints, and more around your current location.
+          </p>
+        </div>
+        <button
+          className="places-refresh"
+          type="button"
+          onClick={() => setRefreshKey((current) => current + 1)}
+          disabled={status === 'locating' || status === 'loading'}
+        >
+          <span aria-hidden="true">↻</span>
+          Refresh places
+        </button>
+      </header>
+
+      <p className="places-privacy-note">
+        Your browser will ask to use your location. Coordinates are sent to
+        OpenTripMap to find popular places within 10 km.
+      </p>
+
+      {status === 'locating' || status === 'loading' ? (
+        <div className="places-message" role="status" aria-live="polite">
+          <span className="places-spinner" aria-hidden="true" />
+          <p>
+            {status === 'locating'
+              ? 'Getting your location…'
+              : 'Finding places near you…'}
+          </p>
+        </div>
+      ) : null}
+
+      {status === 'error' ? (
+        <div className="places-error" role="alert">
+          <span className="places-error-icon" aria-hidden="true">
+            !
+          </span>
+          <div>
+            <h2>We couldn’t find nearby places yet</h2>
+            <p>{errorMessage}</p>
+            <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>
+              Try again
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {status === 'ready' ? (
+        <section className="places-results" aria-labelledby="places-results-title">
+          <div className="places-results-heading">
+            <div>
+              <p className="places-eyebrow">AROUND YOUR LOCATION</p>
+              <h2 id="places-results-title">Popular nearby places</h2>
+              {coordinates ? (
+                <p className="places-coordinates">
+                  {coordinates.latitude.toFixed(3)}°,{' '}
+                  {coordinates.longitude.toFixed(3)}° · Within 10 km
+                </p>
+              ) : null}
+            </div>
+            <span className="places-result-count">
+              {filteredPlaces.length}{' '}
+              {filteredPlaces.length === 1 ? 'place' : 'places'}
+            </span>
+          </div>
+
+          <div
+            className="places-categories"
+            role="group"
+            aria-label="Filter places by category"
+          >
+            {CATEGORIES.map((item) => (
+              <button
+                className={`places-category ${
+                  category === item.id ? 'places-category--active' : ''
+                }`}
+                type="button"
+                key={item.id}
+                aria-pressed={category === item.id}
+                onClick={() => setCategory(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredPlaces.length ? (
+            <div className="places-grid">
+              {filteredPlaces.map((place) => {
+                const isExpanded = expandedPlaceId === place.xid;
+                const details = detailsById[place.xid];
+                const kinds = getKinds(place)
+                  .filter((kind) => kind !== 'interesting_places')
+                  .slice(0, 3);
+                const rate = Number.parseInt(place.rate, 10);
+                const mapUrl = place.point
+                  ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
+                      place.point.lat
+                    )}&mlon=${encodeURIComponent(
+                      place.point.lon
+                    )}#map=16/${encodeURIComponent(
+                      place.point.lat
+                    )}/${encodeURIComponent(place.point.lon)}`
+                  : '';
+
+                return (
+                  <article className="place-card" key={place.xid}>
+                    <div className="place-card-content">
+                      <div className="place-card-topline">
+                        <span className="place-rating">
+                          {Number.isFinite(rate)
+                            ? `Popularity ${rate}/3${String(place.rate).endsWith('h') ? ' · Heritage' : ''}`
+                            : 'Popular place'}
+                        </span>
+                        {formatDistance(place.dist) ? (
+                          <span className="place-distance">
+                            {formatDistance(place.dist)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <h3>{place.name || 'Nearby place'}</h3>
+                      {kinds.length ? (
+                        <ul className="place-kinds" aria-label="Place categories">
+                          {kinds.map((kind) => (
+                            <li key={kind}>{formatKind(kind)}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <div className="place-card-actions">
+                        {mapUrl ? (
+                          <a
+                            className="place-map-link"
+                            href={mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View on OpenStreetMap <span aria-hidden="true">↗</span>
+                          </a>
+                        ) : null}
+                        <button
+                          className="place-details-toggle"
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={`place-details-${place.xid}`}
+                          onClick={() => openPlaceDetails(place)}
+                          disabled={
+                            loadingDetailsId !== null &&
+                            loadingDetailsId !== place.xid
+                          }
+                        >
+                          {isExpanded ? 'Hide details' : 'Details & description'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded ? (
+                      <div
+                        className="place-details"
+                        id={`place-details-${place.xid}`}
+                      >
+                        {loadingDetailsId === place.xid ? (
+                          <p className="place-details-status" role="status">
+                            Loading place details…
+                          </p>
+                        ) : null}
+                        {detailsErrorById[place.xid] ? (
+                          <p className="place-details-error" role="alert">
+                            {detailsErrorById[place.xid]}
+                          </p>
+                        ) : null}
+                        {details ? (
+                          <>
+                            {details.preview?.source || details.image ? (
+                              <img
+                                className="place-photo"
+                                src={details.preview?.source || details.image}
+                                alt={`A view of ${place.name || 'this place'}`}
+                                loading="lazy"
+                              />
+                            ) : null}
+                            <p className="place-description">
+                              {details.wikipedia_extracts?.text ||
+                                details.info?.descr ||
+                                'No description is available for this place yet.'}
+                            </p>
+                            <div className="place-detail-links">
+                              {details.wikipedia ? (
+                                <a
+                                  href={details.wikipedia}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Read on Wikipedia <span aria-hidden="true">↗</span>
+                                </a>
+                              ) : null}
+                              {details.url ? (
+                                <a
+                                  href={details.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Official website <span aria-hidden="true">↗</span>
+                                </a>
+                              ) : null}
+                              {details.otm ? (
+                                <a
+                                  href={details.otm}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  OpenTripMap page <span aria-hidden="true">↗</span>
+                                </a>
+                              ) : null}
+                            </div>
+                          </>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="places-empty-state">
+              <span aria-hidden="true">⌖</span>
+              <h3>
+                {places.length
+                  ? 'No nearby places in this category'
+                  : 'No popular places found nearby'}
+              </h3>
+              <p>
+                {places.length
+                  ? 'Try another category to see more places.'
+                  : 'Try refreshing your location or exploring another area.'}
+              </p>
+            </div>
+          )}
+
+          <p className="places-attribution">
+            Place information provided by{' '}
+            <a href="https://opentripmap.com/" target="_blank" rel="noreferrer">
+              OpenTripMap
+            </a>
+          </p>
+        </section>
+      ) : null}
+    </section>
+  );
+};
+
+export default Places;

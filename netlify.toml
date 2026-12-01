@@ -1,3 +1,8 @@
+  [dev]
+  command = "PORT=3001 npm run start:app"
+  targetPort = 3001
+  port = 8889
+
 [build]
   command = "npm run build"
   publish = "build"

@@ -1,0 +1,96 @@
+const handlePlacesRequest = require('../../../../netlify/functions/_shared/placesHandler.cjs');
+
+describe('OpenTripMap Places API handler', () => {
+  let originalApiKey;
+  let originalFetch;
+
+  beforeEach(() => {
+    originalApiKey = process.env.OPENTRIPMAP_API_KEY;
+    process.env.OPENTRIPMAP_API_KEY = 'test-opentripmap-key';
+    originalFetch = global.fetch;
+    global.fetch = jest.fn();
+  });
+
+  afterEach(() => {
+    if (originalApiKey === undefined) {
+      delete process.env.OPENTRIPMAP_API_KEY;
+    } else {
+      process.env.OPENTRIPMAP_API_KEY = originalApiKey;
+    }
+    global.fetch = originalFetch;
+  });
+
+  it('validates coordinates before requesting nearby places', async () => {
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: { action: 'nearby', latitude: 91, longitude: -78 },
+    });
+
+    expect(result.status).toBe(400);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('searches around browser coordinates and ranks popular places first', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve([
+          { xid: 'far-popular', rate: '3', dist: 2000 },
+          { xid: 'near-basic', rate: '2', dist: 300 },
+          { xid: 'near-popular', rate: '3', dist: 100 },
+        ]),
+    });
+
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: { action: 'nearby', latitude: 35.7, longitude: -78.8 },
+    });
+    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
+
+    expect(result.status).toBe(200);
+    expect(result.body.map(({ xid }) => xid)).toEqual([
+      'near-popular',
+      'far-popular',
+      'near-basic',
+    ]);
+    expect(requestUrl.origin).toBe('https://api.opentripmap.com');
+    expect(requestUrl.pathname).toBe('/0.1/en/places/radius');
+    expect(requestUrl.searchParams.get('radius')).toBe('10000');
+    expect(requestUrl.searchParams.get('lon')).toBe('-78.8');
+    expect(requestUrl.searchParams.get('lat')).toBe('35.7');
+    expect(requestUrl.searchParams.get('kinds')).toBe('interesting_places');
+    expect(requestUrl.searchParams.get('format')).toBe('json');
+    expect(requestUrl.searchParams.get('apikey')).toBe('test-opentripmap-key');
+  });
+
+  it('loads details using an OpenTripMap xid', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ xid: 'N123', name: 'Local Museum' }),
+    });
+
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: { action: 'details', xid: 'N123' },
+    });
+
+    expect(result.body.name).toBe('Local Museum');
+    expect(global.fetch.mock.calls[0][0]).toContain('/places/xid/N123?');
+  });
+
+  it('requires server configuration and rejects unsupported methods', async () => {
+    delete process.env.OPENTRIPMAP_API_KEY;
+    const missingKey = await handlePlacesRequest({
+      method: 'POST',
+      body: { action: 'nearby', latitude: 35.7, longitude: -78.8 },
+    });
+    const wrongMethod = await handlePlacesRequest({
+      method: 'GET',
+      body: {},
+    });
+
+    expect(missingKey.status).toBe(503);
+    expect(wrongMethod.status).toBe(405);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});

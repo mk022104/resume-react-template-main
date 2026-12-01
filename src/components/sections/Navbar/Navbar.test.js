@@ -15,6 +15,8 @@ test('renders Navbar component with navigation links', () => {
   expect(screen.getByText('Contact')).toBeInTheDocument();
   expect(screen.getByText('Info')).toBeInTheDocument();
   expect(screen.getByText('Weather')).toBeInTheDocument();
+  expect(screen.getByText('Places to Visit')).toBeInTheDocument();
+  expect(screen.getByText('Places to Visit')).toBeInTheDocument();
 });
 
 test('exposes an accessible mobile menu toggle', () => {

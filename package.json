@@ -38,7 +38,8 @@
     "@mui/utils": "~5.1.0"
   },
   "scripts": {
-    "start": "craco start",
+    "start": "npx netlify dev",
+    "start:app": "craco start",
     "build": "craco build",
     "test": "craco test",
     "test:coverage": "craco test --coverage --watchAll=false",
@@ -48,7 +49,7 @@
     "lint:components": "eslint src/components --ext .js,.jsx",
     "prepare": "husky",
     "eject": "react-scripts eject",
-    "netlify:dev": "npx netlify dev"
+    "netlify:dev": "npm start"
   },
   "jest": {
     "collectCoverageFrom": [

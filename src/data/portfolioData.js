@@ -52,6 +52,7 @@ export const portfolioData = {
     { title: 'Contact', to: '/contact' },
     { title: 'Info', to: '/group' },
     { title: 'Weather', to: '/weather' },
+    { title: 'Places to Visit', to: '/places' },
   ],
   routeMetadata: {
     '/about': {
@@ -87,6 +88,11 @@ export const portfolioData = {
       title: 'Local Weather | Madhukar Ganga',
       description:
         'Live local conditions and a four-day forecast based on your browser location.',
+    },
+    '/places': {
+      title: 'Places to Visit | Madhukar Ganga',
+      description:
+        'Discover popular attractions and places to visit near your current location.',
     },
   },
   about: {
