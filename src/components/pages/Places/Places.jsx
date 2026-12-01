@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './Places.css';
 
-const DEFAULT_RADIUS_MILES = 100;
+const DEFAULT_RADIUS_MILES = 1;
 const METERS_PER_MILE = 1609.344;
-const RADIUS_OPTIONS_MILES = [100, 200, 300, 400, 500];
+const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 
 const CATEGORIES = [
   { id: 'all', label: 'All nearby places' },
@@ -12,6 +12,12 @@ const CATEGORIES = [
     label: 'Attractions',
     terms: ['attraction', 'tourist', 'sight', 'architecture', 'cultural'],
   },
+  {
+    id: 'theaters',
+    label: 'Theaters',
+    terms: ['theatre', 'theater', 'cinema'],
+  },
+  { id: 'parks', label: 'Parks', terms: ['park'] },
   { id: 'museums', label: 'Museums', terms: ['museum'] },
   {
     id: 'monuments',
@@ -95,6 +101,8 @@ const formatDistance = (distance) => {
     ? `${Math.round(distance)} m away`
     : `${(distance / METERS_PER_MILE).toFixed(1)} mi away`;
 };
+
+const formatRadius = (miles) => `${miles} ${miles === 1 ? 'mile' : 'miles'}`;
 
 const formatKind = (kind) =>
   kind
@@ -294,7 +302,7 @@ const Places = () => {
           <p className="places-eyebrow">EXPLORE NEAR YOU</p>
           <h1 id="places-title">Find your next favorite place.</h1>
           <p className="places-subtitle">
-            Discover popular attractions, museums, monuments, beaches, nature,
+            Discover theaters, parks, attractions, museums, monuments, nature,
             viewpoints, and more around your current location.
           </p>
         </div>
@@ -309,7 +317,7 @@ const Places = () => {
             >
               {RADIUS_OPTIONS_MILES.map((miles) => (
                 <option value={miles} key={miles}>
-                  {miles} miles
+                  {formatRadius(miles)}
                 </option>
               ))}
             </select>
@@ -329,7 +337,7 @@ const Places = () => {
       <p className="places-privacy-note">
         Your browser will ask to use your location. If it is unavailable, you
         can enter coordinates manually. Coordinates are sent to OpenTripMap to
-        find popular places within {radiusMiles} miles.
+        find popular places within {formatRadius(radiusMiles)}.
       </p>
 
       {status === 'locating' || status === 'loading' ? (
@@ -410,7 +418,8 @@ const Places = () => {
               {coordinates ? (
                 <p className="places-coordinates">
                   {coordinates.latitude.toFixed(3)}°,{' '}
-                  {coordinates.longitude.toFixed(3)}° · Within {radiusMiles} miles
+                  {coordinates.longitude.toFixed(3)}° · Within{' '}
+                  {formatRadius(radiusMiles)}
                 </p>
               ) : null}
             </div>

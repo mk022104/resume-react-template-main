@@ -1,7 +1,7 @@
 const OPENTRIPMAP_BASE_URL = 'https://api.opentripmap.com/0.1/en/places';
-const DEFAULT_RADIUS_MILES = 100;
-const MIN_RADIUS_MILES = 100;
-const MAX_RADIUS_MILES = 500;
+const DEFAULT_RADIUS_MILES = 1;
+const MIN_RADIUS_MILES = 1;
+const MAX_RADIUS_MILES = 100;
 const METERS_PER_MILE = 1609.344;
 
 const jsonError = (status, error) => ({ status, body: { error } });

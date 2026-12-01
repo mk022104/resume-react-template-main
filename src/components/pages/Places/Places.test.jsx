@@ -20,6 +20,14 @@ const nearbyResults = [
     point: { lon: -78.81, lat: 35.71 },
   },
   {
+    xid: 'theater-one',
+    name: 'Downtown Theater',
+    rate: '2',
+    kinds: 'interesting_places,theatres_and_entertainments',
+    dist: 1400,
+    point: { lon: -78.82, lat: 35.72 },
+  },
+  {
     xid: 'attraction-one',
     name: 'Historic River Walk',
     rate: '2',
@@ -59,8 +67,17 @@ describe('Places', () => {
 
     expect(await screen.findByText('City History Museum')).toBeInTheDocument();
     expect(screen.getByText('Riverside Park')).toBeInTheDocument();
+    expect(screen.getByText('Downtown Theater')).toBeInTheDocument();
     expect(screen.getByText('Historic River Walk')).toBeInTheDocument();
-    expect(screen.getByText('35.700°, -78.800° · Within 100 miles')).toBeInTheDocument();
+    expect(screen.getByText('35.700°, -78.800° · Within 1 mile')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search radius')).toHaveValue('1');
+    [1, 10, 15, 20, 30, 40, 50, 60, 100].forEach((miles) => {
+      expect(
+        screen.getByRole('option', {
+          name: `${miles} ${miles === 1 ? 'mile' : 'miles'}`,
+        })
+      ).toBeInTheDocument();
+    });
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/places',
       expect.objectContaining({
@@ -69,7 +86,7 @@ describe('Places', () => {
           action: 'nearby',
           latitude: 35.7,
           longitude: -78.8,
-          radiusMiles: 100,
+          radiusMiles: 1,
         }),
       })
     );
@@ -81,6 +98,14 @@ describe('Places', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Museums' }));
     expect(screen.getByText('City History Museum')).toBeInTheDocument();
     expect(screen.queryByText('Riverside Park')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theaters' }));
+    expect(screen.getByText('Downtown Theater')).toBeInTheDocument();
+    expect(screen.queryByText('City History Museum')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Parks' }));
+    expect(screen.getByText('Riverside Park')).toBeInTheDocument();
+    expect(screen.queryByText('Downtown Theater')).not.toBeInTheDocument();
   });
 
   it('refetches places when the search radius changes', async () => {
@@ -91,11 +116,11 @@ describe('Places', () => {
     await screen.findByText('City History Museum');
 
     fireEvent.change(screen.getByLabelText('Search radius'), {
-      target: { value: '300' },
+      target: { value: '100' },
     });
 
     expect(
-      await screen.findByText('35.700°, -78.800° · Within 300 miles')
+      await screen.findByText('35.700°, -78.800° · Within 100 miles')
     ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenNthCalledWith(
       2,
@@ -106,7 +131,7 @@ describe('Places', () => {
           action: 'nearby',
           latitude: 35.7,
           longitude: -78.8,
-          radiusMiles: 300,
+          radiusMiles: 100,
         }),
       })
     );
@@ -202,7 +227,7 @@ describe('Places', () => {
           action: 'nearby',
           latitude: 35.7796,
           longitude: -78.7811,
-          radiusMiles: 100,
+          radiusMiles: 1,
         }),
       })
     );

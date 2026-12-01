@@ -55,7 +55,7 @@ describe('OpenTripMap Places API handler', () => {
     ]);
     expect(requestUrl.origin).toBe('https://api.opentripmap.com');
     expect(requestUrl.pathname).toBe('/0.1/en/places/radius');
-    expect(requestUrl.searchParams.get('radius')).toBe('160934');
+    expect(requestUrl.searchParams.get('radius')).toBe('1609');
     expect(requestUrl.searchParams.get('lon')).toBe('-78.8');
     expect(requestUrl.searchParams.get('lat')).toBe('35.7');
     expect(requestUrl.searchParams.get('kinds')).toBe('interesting_places');
@@ -63,7 +63,7 @@ describe('OpenTripMap Places API handler', () => {
     expect(requestUrl.searchParams.get('apikey')).toBe('test-opentripmap-key');
   });
 
-  it('converts a selected 500-mile radius to meters', async () => {
+  it('converts a selected 100-mile radius to meters', async () => {
     global.fetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve([]),
@@ -75,22 +75,37 @@ describe('OpenTripMap Places API handler', () => {
         action: 'nearby',
         latitude: 35.7,
         longitude: -78.8,
-        radiusMiles: 500,
+        radiusMiles: 100,
       },
     });
 
     const requestUrl = new URL(global.fetch.mock.calls[0][0]);
-    expect(requestUrl.searchParams.get('radius')).toBe('804672');
+    expect(requestUrl.searchParams.get('radius')).toBe('160934');
   });
 
-  it('rejects radii outside the supported 100-to-500-mile range', async () => {
+  it('rejects radii outside the supported 1-to-100-mile range', async () => {
     const result = await handlePlacesRequest({
       method: 'POST',
       body: {
         action: 'nearby',
         latitude: 35.7,
         longitude: -78.8,
-        radiusMiles: 501,
+        radiusMiles: 101,
+      },
+    });
+
+    expect(result.status).toBe(400);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects radii below 1 mile', async () => {
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: {
+        action: 'nearby',
+        latitude: 35.7,
+        longitude: -78.8,
+        radiusMiles: 0,
       },
     });
 
