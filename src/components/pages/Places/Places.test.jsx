@@ -60,7 +60,7 @@ describe('Places', () => {
     expect(await screen.findByText('City History Museum')).toBeInTheDocument();
     expect(screen.getByText('Riverside Park')).toBeInTheDocument();
     expect(screen.getByText('Historic River Walk')).toBeInTheDocument();
-    expect(screen.getByText('35.700°, -78.800° · Within 10 km')).toBeInTheDocument();
+    expect(screen.getByText('35.700°, -78.800° · Within 100 miles')).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/places',
       expect.objectContaining({
@@ -69,6 +69,7 @@ describe('Places', () => {
           action: 'nearby',
           latitude: 35.7,
           longitude: -78.8,
+          radiusMiles: 100,
         }),
       })
     );
@@ -80,6 +81,35 @@ describe('Places', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Museums' }));
     expect(screen.getByText('City History Museum')).toBeInTheDocument();
     expect(screen.queryByText('Riverside Park')).not.toBeInTheDocument();
+  });
+
+  it('refetches places when the search radius changes', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    render(<Places />);
+    await screen.findByText('City History Museum');
+
+    fireEvent.change(screen.getByLabelText('Search radius'), {
+      target: { value: '300' },
+    });
+
+    expect(
+      await screen.findByText('35.700°, -78.800° · Within 300 miles')
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/places',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'nearby',
+          latitude: 35.7,
+          longitude: -78.8,
+          radiusMiles: 300,
+        }),
+      })
+    );
   });
 
   it('loads descriptions and Wikipedia links when place details are opened', async () => {
@@ -172,6 +202,7 @@ describe('Places', () => {
           action: 'nearby',
           latitude: 35.7796,
           longitude: -78.7811,
+          radiusMiles: 100,
         }),
       })
     );

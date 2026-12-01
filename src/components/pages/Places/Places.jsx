@@ -1,5 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './Places.css';
+
+const DEFAULT_RADIUS_MILES = 100;
+const METERS_PER_MILE = 1609.344;
+const RADIUS_OPTIONS_MILES = [100, 200, 300, 400, 500];
 
 const CATEGORIES = [
   { id: 'all', label: 'All nearby places' },
@@ -73,8 +77,12 @@ const requestPlaces = async (action, values, signal) => {
   return data;
 };
 
-const getNearbyPlaces = async (coordinates, signal) => {
-  const data = await requestPlaces('nearby', coordinates, signal);
+const getNearbyPlaces = async (coordinates, radiusMiles, signal) => {
+  const data = await requestPlaces(
+    'nearby',
+    { ...coordinates, radiusMiles },
+    signal
+  );
   if (!Array.isArray(data)) {
     throw new Error('OpenTripMap returned incomplete place results.');
   }
@@ -85,7 +93,7 @@ const formatDistance = (distance) => {
   if (!Number.isFinite(distance)) return '';
   return distance < 1000
     ? `${Math.round(distance)} m away`
-    : `${(distance / 1000).toFixed(1)} km away`;
+    : `${(distance / METERS_PER_MILE).toFixed(1)} mi away`;
 };
 
 const formatKind = (kind) =>
@@ -104,6 +112,8 @@ const Places = () => {
   const [places, setPlaces] = useState([]);
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
+  const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
+  const radiusMilesRef = useRef(DEFAULT_RADIUS_MILES);
   const [canEnterCoordinates, setCanEnterCoordinates] = useState(false);
   const [manualLatitude, setManualLatitude] = useState('');
   const [manualLongitude, setManualLongitude] = useState('');
@@ -146,7 +156,11 @@ const Places = () => {
         setCoordinates(currentCoordinates);
         setStatus('loading');
 
-        getNearbyPlaces(currentCoordinates, controller.signal)
+        getNearbyPlaces(
+          currentCoordinates,
+          radiusMilesRef.current,
+          controller.signal
+        )
           .then((nearbyPlaces) => {
             if (!isActive) return;
             setPlaces(nearbyPlaces);
@@ -172,6 +186,31 @@ const Places = () => {
       controller.abort();
     };
   }, [refreshKey]);
+
+  const handleRadiusChange = async (event) => {
+    const nextRadiusMiles = Number(event.target.value);
+    radiusMilesRef.current = nextRadiusMiles;
+    setRadiusMiles(nextRadiusMiles);
+    setCategory('all');
+
+    if (!coordinates) return;
+
+    setErrorMessage('');
+    setPlaces([]);
+    setCanEnterCoordinates(false);
+    setStatus('loading');
+    try {
+      const nearbyPlaces = await getNearbyPlaces(
+        coordinates,
+        nextRadiusMiles
+      );
+      setPlaces(nearbyPlaces);
+      setStatus('ready');
+    } catch (error) {
+      setErrorMessage(error.message);
+      setStatus('error');
+    }
+  };
 
   const searchManualCoordinates = async (event) => {
     event.preventDefault();
@@ -203,7 +242,10 @@ const Places = () => {
     setStatus('loading');
 
     try {
-      const nearbyPlaces = await getNearbyPlaces(currentCoordinates);
+      const nearbyPlaces = await getNearbyPlaces(
+        currentCoordinates,
+        radiusMiles
+      );
       setPlaces(nearbyPlaces);
       setStatus('ready');
     } catch (error) {
@@ -256,21 +298,38 @@ const Places = () => {
             viewpoints, and more around your current location.
           </p>
         </div>
-        <button
-          className="places-refresh"
-          type="button"
-          onClick={() => setRefreshKey((current) => current + 1)}
-          disabled={status === 'locating' || status === 'loading'}
-        >
-          <span aria-hidden="true">↻</span>
-          Refresh places
-        </button>
+        <div className="places-heading-actions">
+          <label className="places-radius-control" htmlFor="places-radius">
+            Search radius
+            <select
+              id="places-radius"
+              value={radiusMiles}
+              onChange={handleRadiusChange}
+              disabled={status === 'locating' || status === 'loading'}
+            >
+              {RADIUS_OPTIONS_MILES.map((miles) => (
+                <option value={miles} key={miles}>
+                  {miles} miles
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="places-refresh"
+            type="button"
+            onClick={() => setRefreshKey((current) => current + 1)}
+            disabled={status === 'locating' || status === 'loading'}
+          >
+            <span aria-hidden="true">↻</span>
+            Refresh places
+          </button>
+        </div>
       </header>
 
       <p className="places-privacy-note">
         Your browser will ask to use your location. If it is unavailable, you
         can enter coordinates manually. Coordinates are sent to OpenTripMap to
-        find popular places within 10 km.
+        find popular places within {radiusMiles} miles.
       </p>
 
       {status === 'locating' || status === 'loading' ? (
@@ -351,7 +410,7 @@ const Places = () => {
               {coordinates ? (
                 <p className="places-coordinates">
                   {coordinates.latitude.toFixed(3)}°,{' '}
-                  {coordinates.longitude.toFixed(3)}° · Within 10 km
+                  {coordinates.longitude.toFixed(3)}° · Within {radiusMiles} miles
                 </p>
               ) : null}
             </div>

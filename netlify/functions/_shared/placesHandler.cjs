@@ -1,5 +1,8 @@
 const OPENTRIPMAP_BASE_URL = 'https://api.opentripmap.com/0.1/en/places';
-const SEARCH_RADIUS_METERS = 10000;
+const DEFAULT_RADIUS_MILES = 100;
+const MIN_RADIUS_MILES = 100;
+const MAX_RADIUS_MILES = 500;
+const METERS_PER_MILE = 1609.344;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -70,6 +73,7 @@ const handlePlacesRequest = async ({ method, body }) => {
 
   if (body.action === 'nearby') {
     const { latitude, longitude } = body;
+    const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
     if (
       typeof latitude !== 'number' ||
       typeof longitude !== 'number' ||
@@ -82,9 +86,23 @@ const handlePlacesRequest = async ({ method, body }) => {
     ) {
       return jsonError(400, 'Valid latitude and longitude are required.');
     }
+    if (
+      typeof radiusMiles !== 'number' ||
+      !Number.isFinite(radiusMiles) ||
+      radiusMiles < MIN_RADIUS_MILES ||
+      radiusMiles > MAX_RADIUS_MILES
+    ) {
+      return jsonError(
+        400,
+        `Search radius must be between ${MIN_RADIUS_MILES} and ${MAX_RADIUS_MILES} miles.`
+      );
+    }
 
     const url = new URL(`${OPENTRIPMAP_BASE_URL}/radius`);
-    url.searchParams.set('radius', String(SEARCH_RADIUS_METERS));
+    url.searchParams.set(
+      'radius',
+      String(Math.round(radiusMiles * METERS_PER_MILE))
+    );
     url.searchParams.set('lon', String(longitude));
     url.searchParams.set('lat', String(latitude));
     url.searchParams.set('kinds', 'interesting_places');
