@@ -145,4 +145,56 @@ describe('Places', () => {
     );
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('searches with manually entered coordinates when browser location times out', async () => {
+    getCurrentPosition.mockImplementation((success, error) => error({ code: 3 }));
+    render(<Places />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Enter latitude and longitude below'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Latitude'), {
+      target: { value: '35.7796' },
+    });
+    fireEvent.change(screen.getByLabelText('Longitude'), {
+      target: { value: '-78.7811' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search coordinates' }));
+
+    expect(await screen.findByText('City History Museum')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/places',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'nearby',
+          latitude: 35.7796,
+          longitude: -78.7811,
+        }),
+      })
+    );
+  });
+
+  it('rejects invalid manually entered coordinates', async () => {
+    getCurrentPosition.mockImplementation((success, error) => error({ code: 3 }));
+    render(<Places />);
+
+    await screen.findByRole('alert');
+    fireEvent.change(screen.getByLabelText('Latitude'), {
+      target: { value: '91' },
+    });
+    fireEvent.change(screen.getByLabelText('Longitude'), {
+      target: { value: '-78.7811' },
+    });
+    fireEvent.submit(
+      screen.getByRole('form', { name: 'Search nearby places by coordinates' })
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Enter a latitude from -90 to 90'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });

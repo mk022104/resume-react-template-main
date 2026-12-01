@@ -28,19 +28,19 @@ const CATEGORIES = [
 ];
 
 const LOCATION_OPTIONS = {
-  enableHighAccuracy: true,
+  enableHighAccuracy: false,
   maximumAge: 300000,
   timeout: 10000,
 };
 
 const getLocationError = (error) => {
   if (error.code === 1) {
-    return 'Location access is blocked. Allow location access in your browser settings, then try again.';
+    return 'Location access is blocked. Allow location access in your browser settings or enter coordinates below.';
   }
   if (error.code === 3) {
-    return 'Your location took too long to respond. Check your connection and try again.';
+    return 'Your location took too long to respond. Enter latitude and longitude below or try again.';
   }
-  return 'We could not determine your location. Check your browser settings and try again.';
+  return 'We could not determine your location. Check your browser settings or enter coordinates below.';
 };
 
 const requestPlaces = async (action, values, signal) => {
@@ -73,6 +73,14 @@ const requestPlaces = async (action, values, signal) => {
   return data;
 };
 
+const getNearbyPlaces = async (coordinates, signal) => {
+  const data = await requestPlaces('nearby', coordinates, signal);
+  if (!Array.isArray(data)) {
+    throw new Error('OpenTripMap returned incomplete place results.');
+  }
+  return data.filter((place) => place?.xid);
+};
+
 const formatDistance = (distance) => {
   if (!Number.isFinite(distance)) return '';
   return distance < 1000
@@ -96,6 +104,10 @@ const Places = () => {
   const [places, setPlaces] = useState([]);
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
+  const [canEnterCoordinates, setCanEnterCoordinates] = useState(false);
+  const [manualLatitude, setManualLatitude] = useState('');
+  const [manualLongitude, setManualLongitude] = useState('');
+  const [manualCoordinatesError, setManualCoordinatesError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [expandedPlaceId, setExpandedPlaceId] = useState(null);
   const [detailsById, setDetailsById] = useState({});
@@ -111,14 +123,17 @@ const Places = () => {
     setPlaces([]);
     setCategory('all');
     setErrorMessage('');
+    setCanEnterCoordinates(false);
+    setManualCoordinatesError('');
     setExpandedPlaceId(null);
     setDetailsById({});
     setDetailsErrorById({});
 
     if (!navigator.geolocation) {
       setErrorMessage(
-        'Location is not available in this browser. Try a current browser over a secure connection.'
+        'Location is not available in this browser. Enter latitude and longitude below.'
       );
+      setCanEnterCoordinates(true);
       setStatus('error');
       return () => controller.abort();
     }
@@ -131,13 +146,10 @@ const Places = () => {
         setCoordinates(currentCoordinates);
         setStatus('loading');
 
-        requestPlaces('nearby', currentCoordinates, controller.signal)
-          .then((data) => {
-            if (!Array.isArray(data)) {
-              throw new Error('OpenTripMap returned incomplete place results.');
-            }
+        getNearbyPlaces(currentCoordinates, controller.signal)
+          .then((nearbyPlaces) => {
             if (!isActive) return;
-            setPlaces(data.filter((place) => place?.xid));
+            setPlaces(nearbyPlaces);
             setStatus('ready');
           })
           .catch((error) => {
@@ -149,6 +161,7 @@ const Places = () => {
       (error) => {
         if (!isActive) return;
         setErrorMessage(getLocationError(error));
+        setCanEnterCoordinates(true);
         setStatus('error');
       },
       LOCATION_OPTIONS
@@ -159,6 +172,45 @@ const Places = () => {
       controller.abort();
     };
   }, [refreshKey]);
+
+  const searchManualCoordinates = async (event) => {
+    event.preventDefault();
+    const latitude = Number(manualLatitude);
+    const longitude = Number(manualLongitude);
+
+    if (
+      !manualLatitude.trim() ||
+      !manualLongitude.trim() ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      setManualCoordinatesError(
+        'Enter a latitude from -90 to 90 and a longitude from -180 to 180.'
+      );
+      return;
+    }
+
+    const currentCoordinates = { latitude, longitude };
+    setManualCoordinatesError('');
+    setCanEnterCoordinates(false);
+    setCoordinates(currentCoordinates);
+    setPlaces([]);
+    setCategory('all');
+    setStatus('loading');
+
+    try {
+      const nearbyPlaces = await getNearbyPlaces(currentCoordinates);
+      setPlaces(nearbyPlaces);
+      setStatus('ready');
+    } catch (error) {
+      setErrorMessage(error.message);
+      setStatus('error');
+    }
+  };
 
   const openPlaceDetails = async (place) => {
     if (expandedPlaceId === place.xid) {
@@ -216,8 +268,9 @@ const Places = () => {
       </header>
 
       <p className="places-privacy-note">
-        Your browser will ask to use your location. Coordinates are sent to
-        OpenTripMap to find popular places within 10 km.
+        Your browser will ask to use your location. If it is unavailable, you
+        can enter coordinates manually. Coordinates are sent to OpenTripMap to
+        find popular places within 10 km.
       </p>
 
       {status === 'locating' || status === 'loading' ? (
@@ -242,6 +295,49 @@ const Places = () => {
             <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>
               Try again
             </button>
+            {canEnterCoordinates ? (
+              <form
+                className="places-manual-form"
+                aria-label="Search nearby places by coordinates"
+                onSubmit={searchManualCoordinates}
+              >
+                <h3>Search with coordinates</h3>
+                <div className="places-manual-fields">
+                  <label>
+                    Latitude
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="-90"
+                      max="90"
+                      step="any"
+                      required
+                      value={manualLatitude}
+                      onChange={(event) => setManualLatitude(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Longitude
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="-180"
+                      max="180"
+                      step="any"
+                      required
+                      value={manualLongitude}
+                      onChange={(event) => setManualLongitude(event.target.value)}
+                    />
+                  </label>
+                </div>
+                {manualCoordinatesError ? (
+                  <p className="places-manual-error" role="status">
+                    {manualCoordinatesError}
+                  </p>
+                ) : null}
+                <button type="submit">Search coordinates</button>
+              </form>
+            ) : null}
           </div>
         </div>
       ) : null}

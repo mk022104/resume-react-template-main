@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { PORTFOLIO_SYSTEM_PROMPT } from './_shared/portfolioContext.js';
+import { PORTFOLIO_SYSTEM_PROMPT } from './_shared/portfolioContext.mjs';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

@@ -156,6 +156,58 @@
   color: white;
 }
 
+.places-manual-form {
+  margin-top: 1rem;
+  border-top: 1px solid var(--theme-border);
+  padding-top: 1rem;
+}
+
+.places-manual-form h3 {
+  margin: 0 0 0.65rem;
+  color: var(--theme-text);
+  font-size: 0.85rem;
+}
+
+.places-manual-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.places-manual-fields label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--theme-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.places-manual-fields input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.55rem;
+  background: var(--theme-surface);
+  padding: 0.55rem 0.65rem;
+  color: var(--theme-text);
+  font: inherit;
+}
+
+.places-manual-fields input:focus-visible {
+  outline: 3px solid rgba(99, 102, 241, 0.45);
+  outline-offset: 2px;
+}
+
+.places-manual-form > button {
+  margin-top: 0.7rem;
+}
+
+.places-manual-error {
+  margin: 0.5rem 0 0;
+  color: #b91c1c;
+  font-size: 0.72rem;
+}
+
 .places-results {
   margin-top: 2.15rem;
 }
@@ -405,6 +457,10 @@
 @media (max-width: 380px) {
   .places-heading {
     flex-direction: column;
+  }
+
+  .places-manual-fields {
+    grid-template-columns: 1fr;
   }
 }
 
