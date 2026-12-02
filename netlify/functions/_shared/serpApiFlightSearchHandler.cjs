@@ -159,7 +159,9 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
     type: body.tripType === 'round-trip' ? '1' : '2',
     adults: String(body.passengers),
     currency: 'USD',
+    gl: 'us',
     hl: 'en',
+    deep_search: 'true',
   });
   if (body.tripType === 'round-trip') {
     params.set('return_date', body.returnDate);
@@ -185,6 +187,12 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
     }
 
     if (data.error) {
+      if (/hasn't returned any results/i.test(data.error)) {
+        return {
+          status: 200,
+          body: { results: [], total: 0, total_available: 0 },
+        };
+      }
       return jsonError(502, data.error);
     }
 

@@ -77,6 +77,8 @@ describe('SerpApi flight search handler', () => {
     expect(requestedUrl.searchParams.get('outbound_date')).toBe('2099-01-10');
     expect(requestedUrl.searchParams.get('type')).toBe('1');
     expect(requestedUrl.searchParams.get('return_date')).toBe('2099-01-15');
+    expect(requestedUrl.searchParams.get('gl')).toBe('us');
+    expect(requestedUrl.searchParams.get('deep_search')).toBe('true');
   });
 
   it('marks one-way searches as type 2 and omits the return date', async () => {
@@ -93,6 +95,26 @@ describe('SerpApi flight search handler', () => {
     const requestedUrl = new URL(global.fetch.mock.calls[0][0]);
     expect(requestedUrl.searchParams.get('type')).toBe('2');
     expect(requestedUrl.searchParams.has('return_date')).toBe(false);
+  });
+
+  it('returns a no-results response when Google Flights has no matching fares', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          error: "Google Flights hasn't returned any results for this query.",
+        }),
+    });
+
+    const response = await handleSerpApiFlightSearch({
+      method: 'POST',
+      body: makeSearch(),
+    });
+
+    expect(response).toEqual({
+      status: 200,
+      body: { results: [], total: 0, total_available: 0 },
+    });
   });
 
   it('returns a configuration error before calling SerpApi', async () => {
