@@ -29,6 +29,15 @@ const getSafeBookingUrl = (value) => {
   }
 };
 
+const getSafeImageUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch (error) {
+    return null;
+  }
+};
+
 const FlightSegment = ({ label, segment }) => {
   if (!segment) return null;
   const airportLabel = (name, code) => {
@@ -107,6 +116,8 @@ const FlightSegment = ({ label, segment }) => {
 
 const FlightOfferCard = ({ offer }) => {
   const bookingUrl = getSafeBookingUrl(offer.booking_url);
+  const airlineLogo = getSafeImageUrl(offer.airline_logo);
+  const [logoFailed, setLogoFailed] = useState(false);
   const additionalDetails = (offer.other_details || []).filter(
     (detail) =>
       !offer.meal_information?.includes(detail) &&
@@ -123,11 +134,23 @@ const FlightOfferCard = ({ offer }) => {
   return (
     <article className="flight-offer-card">
       <div className="flight-offer-topline">
-        <div>
-          <p className="flight-offer-airline">{offer.airline || 'Airline unavailable'}</p>
-          <p className="flight-offer-numbers">
-            {offer.flight_numbers?.join(' · ') || 'Flight numbers unavailable'}
-          </p>
+        <div className="flight-offer-airline-info">
+          {airlineLogo && !logoFailed && (
+            <img
+              alt={`${offer.airline || 'Airline'} logo`}
+              className="flight-offer-airline-logo"
+              decoding="async"
+              loading="lazy"
+              onError={() => setLogoFailed(true)}
+              src={airlineLogo}
+            />
+          )}
+          <div>
+            <p className="flight-offer-airline">{offer.airline || 'Airline unavailable'}</p>
+            <p className="flight-offer-numbers">
+              {offer.flight_numbers?.join(' · ') || 'Flight numbers unavailable'}
+            </p>
+          </div>
         </div>
         <p className="flight-offer-price">{price}</p>
       </div>

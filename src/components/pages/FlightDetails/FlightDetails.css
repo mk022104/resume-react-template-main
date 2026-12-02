@@ -407,6 +407,24 @@
   margin: 0;
 }
 
+.flight-offer-airline-info {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.flight-offer-airline-logo {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.6rem;
+  background: #fff;
+  padding: 0.25rem;
+  object-fit: contain;
+}
+
 .flight-offer-airline {
   color: var(--theme-text);
   font-size: 0.95rem;

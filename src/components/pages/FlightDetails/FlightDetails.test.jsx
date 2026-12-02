@@ -123,6 +123,7 @@ describe('FlightDetails', () => {
           results: [
             {
               airline: 'Example Airways',
+              airline_logo: 'https://www.gstatic.com/flights/airline_logos/70px/EA.png',
               flight_numbers: ['EA100', 'EA200'],
               is_direct: false,
               stops: 1,
@@ -172,6 +173,9 @@ describe('FlightDetails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
 
     expect(await screen.findByText(/Airbus A320/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Example Airways logo' })
+    ).toHaveAttribute('src', 'https://www.gstatic.com/flights/airline_logos/70px/EA.png');
     expect(screen.getByText(/Stop at Charlotte Douglas International Airport/)).toBeInTheDocument();
     expect(screen.getByText('Food and drinks:')).toBeInTheDocument();
     expect(screen.getByText(/Checked baggage for a fee/)).toBeInTheDocument();

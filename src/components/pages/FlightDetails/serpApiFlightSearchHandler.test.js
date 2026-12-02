@@ -37,6 +37,7 @@ describe('SerpApi flight search handler', () => {
               total_duration: 125,
               price: 250,
               type: 'Best',
+              airline_logo: 'https://www.gstatic.com/flights/airline_logos/70px/EA.png',
               extensions: ['Checked baggage for a fee'],
               carbon_emissions: {
                 this_flight: 450000,
@@ -56,6 +57,7 @@ describe('SerpApi flight search handler', () => {
                     time: '2026-01-10 11:05',
                   },
                   airline: 'Example Airways',
+                  airline_logo: 'https://www.gstatic.com/flights/airline_logos/70px/EA.png',
                   flight_number: 'EA123',
                   duration: 125,
                   airplane: 'Airbus A320',

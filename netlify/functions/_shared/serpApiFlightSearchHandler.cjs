@@ -103,6 +103,7 @@ const mapSegment = (legs, fallbackReturnDate, layovers = []) => {
       const arrival = splitDateTime(leg.arrival_airport?.time);
       return {
         airline: leg.airline || '',
+        airline_logo: leg.airline_logo || '',
         flight_number: leg.flight_number || '',
         departure: leg.departure_airport?.id || '',
         departure_name: leg.departure_airport?.name || '',
@@ -173,6 +174,8 @@ const mapOption = (option, bookingUrl, tripType, departureDate, returnDate) => {
 
   return {
     airline: airlineNames.length ? airlineNames.join(' · ') : 'Airline unavailable',
+    airline_logo:
+      option.airline_logo || legs.find((leg) => leg.airline_logo)?.airline_logo || '',
     flight_numbers: flightNumbers,
     is_direct: legs.length === 1,
     stops: legs.length > 1 ? legs.length - 1 : 0,
