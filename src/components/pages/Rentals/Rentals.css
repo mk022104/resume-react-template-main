@@ -52,6 +52,14 @@
   gap: 0.65rem;
 }
 
+.rentals-price-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+}
+
 .rentals-controls label {
   display: grid;
   gap: 0.3rem;
@@ -60,7 +68,18 @@
   font-weight: 600;
 }
 
+.rentals-price-controls label {
+  display: grid;
+  min-width: 10rem;
+  gap: 0.3rem;
+  color: var(--theme-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .rentals-controls select,
+.rentals-price-controls input,
+.rentals-price-controls select,
 .rentals-refresh,
 .rentals-error button,
 .rentals-manual-form input {
@@ -73,6 +92,16 @@
   font: inherit;
 }
 
+.rentals-controls select {
+  max-width: 12rem;
+}
+
+.rentals-price-controls input,
+.rentals-price-controls select {
+  width: 100%;
+  max-width: 14rem;
+}
+
 .rentals-refresh,
 .rentals-error button {
   cursor: pointer;
@@ -82,6 +111,8 @@
 }
 
 .rentals-controls select:focus-visible,
+.rentals-price-controls input:focus-visible,
+.rentals-price-controls select:focus-visible,
 .rentals-refresh:focus-visible,
 .rentals-error button:focus-visible,
 .rentals-manual-form input:focus-visible,
@@ -92,6 +123,8 @@
 }
 
 .rentals-controls select:disabled,
+.rentals-price-controls input:disabled,
+.rentals-price-controls select:disabled,
 .rentals-refresh:disabled {
   cursor: wait;
   opacity: 0.65;
@@ -244,6 +277,21 @@
   line-height: 1.5;
 }
 
+.rentals-filter-note,
+.rentals-filter-error {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.rentals-filter-note {
+  color: var(--theme-muted);
+}
+
+.rentals-filter-error {
+  color: #b91c1c;
+}
+
 .rentals-coordinates,
 .rentals-result-count {
   margin: 0.35rem 0 0;
@@ -306,6 +354,12 @@
   color: var(--theme-text);
   font-size: 1.2rem;
   font-weight: 700;
+}
+
+.rental-monthly-equivalent {
+  margin: 0.2rem 0 0;
+  color: var(--theme-muted);
+  font-size: 0.72rem;
 }
 
 .rental-card h3 {
@@ -423,6 +477,7 @@
   .rentals-refresh {
     width: 100%;
     min-width: 0;
+    max-width: none;
   }
 
   .rentals-refresh {

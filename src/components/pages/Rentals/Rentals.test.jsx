@@ -117,6 +117,202 @@ describe('Rentals', () => {
     );
   });
 
+  it('filters returned listings by distance and excludes listings without coordinates', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          location: '27601',
+          listings: [
+            {
+              id: 'nearby',
+              title: 'Nearby apartment',
+              latitude: 35.7,
+              longitude: -78.8,
+              bedrooms: null,
+              bathrooms: null,
+              area: null,
+            },
+            {
+              id: 'far-away',
+              title: 'Far-away apartment',
+              latitude: 36.1,
+              longitude: -78.8,
+              bedrooms: null,
+              bathrooms: null,
+              area: null,
+            },
+            {
+              id: 'no-coordinates',
+              title: 'Unlocated apartment',
+              latitude: null,
+              longitude: null,
+              bedrooms: null,
+              bathrooms: null,
+              area: null,
+            },
+          ],
+        }),
+    });
+
+    render(<Rentals />);
+    expect(await screen.findByRole('heading', { name: 'Nearby apartment' }))
+      .toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Far-away apartment' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Unlocated apartment' })
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Radius filter'), {
+      target: { value: '5' },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Nearby apartment' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Far-away apartment' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Unlocated apartment' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('0.0 mi from search point')).toBeInTheDocument();
+    expect(screen.getByText(/1 listing within 5 mi/)).toBeInTheDocument();
+  });
+
+  it('filters and sorts rent using monthly-equivalent prices', async () => {
+    const makeListing = (id, title, price, pricePeriod) => ({
+      id,
+      title,
+      price,
+      pricePeriod,
+      currency: 'USD',
+      bedrooms: null,
+      bathrooms: null,
+      area: null,
+    });
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          location: '27601',
+          listings: [
+            makeListing('monthly', 'Monthly apartment', 1800, 'month'),
+            makeListing('weekly', 'Weekly apartment', 1200, 'week'),
+            makeListing('yearly', 'Yearly apartment', 24000, 'year'),
+            makeListing('unknown', 'Unspecified apartment', 1900, ''),
+          ],
+        }),
+    });
+
+    render(<Rentals />);
+    expect(
+      await screen.findByRole('heading', { name: 'Monthly apartment' })
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Minimum monthly rent (USD)'), {
+      target: { value: '1900' },
+    });
+    fireEvent.change(screen.getByLabelText('Maximum monthly rent (USD)'), {
+      target: { value: '2100' },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Yearly apartment' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Monthly apartment' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Weekly apartment' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Unspecified apartment' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('≈ $2,000 / month')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Minimum monthly rent (USD)'), {
+      target: { value: '' },
+    });
+    fireEvent.change(screen.getByLabelText('Maximum monthly rent (USD)'), {
+      target: { value: '' },
+    });
+    fireEvent.change(screen.getByLabelText('Sort by monthly rent'), {
+      target: { value: 'lowest' },
+    });
+
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    ).toEqual([
+      'Monthly apartment',
+      'Yearly apartment',
+      'Weekly apartment',
+      'Unspecified apartment',
+    ]);
+
+    fireEvent.change(screen.getByLabelText('Sort by monthly rent'), {
+      target: { value: 'highest' },
+    });
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    ).toEqual([
+      'Weekly apartment',
+      'Yearly apartment',
+      'Monthly apartment',
+      'Unspecified apartment',
+    ]);
+  });
+
+  it('disables rent comparisons when returned listings use different currencies', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          location: '27601',
+          listings: [
+            {
+              id: 'usd-listing',
+              title: 'USD apartment',
+              price: 1800,
+              pricePeriod: 'month',
+              currency: 'USD',
+              bedrooms: null,
+              bathrooms: null,
+              area: null,
+            },
+            {
+              id: 'eur-listing',
+              title: 'EUR apartment',
+              price: 1500,
+              pricePeriod: 'month',
+              currency: 'EUR',
+              bedrooms: null,
+              bathrooms: null,
+              area: null,
+            },
+          ],
+        }),
+    });
+
+    render(<Rentals />);
+    expect(
+      await screen.findByRole('heading', { name: 'USD apartment' })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByLabelText('Minimum monthly rent (USD)')
+    ).toBeDisabled();
+    expect(
+      screen.getByLabelText('Maximum monthly rent (USD)')
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Sort by monthly rent')).toBeDisabled();
+    expect(
+      screen.getByText(/disabled because these results use multiple currencies/)
+    ).toBeInTheDocument();
+  });
+
   it('supports manual coordinates when browser location is denied', async () => {
     navigator.geolocation.getCurrentPosition.mockImplementation((success, error) =>
       error({ code: 1 })
