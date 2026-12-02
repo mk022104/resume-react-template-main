@@ -21,22 +21,34 @@ describe('Rentals', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve([
-          {
-            id: 'rental-1',
-            formattedAddress: '100 Main St, Raleigh, NC 27601',
-            propertyType: 'Apartment',
-            bedrooms: 2,
-            bathrooms: 1,
-            squareFootage: 900,
-            price: 1800,
-            status: 'Active',
-            listedDate: '2026-01-10T00:00:00.000Z',
-            daysOnMarket: 4,
-            latitude: 35.7,
-            longitude: -78.8,
-          },
-        ]),
+        Promise.resolve({
+          source: 'zillow-rentals',
+          location: '27601',
+          countryCode: 'US',
+          creditsRemaining: 230,
+          listings: [
+            {
+              id: 'rental-1',
+              source: 'zillow-rentals',
+              url: 'https://rentals.example.com/listing/1',
+              title: 'Downtown Raleigh apartment',
+              address: '100 Main St, Raleigh, NC 27601',
+              city: 'Raleigh',
+              region: 'NC',
+              propertyType: 'Apartment',
+              bedrooms: 2,
+              bathrooms: 1,
+              area: 900,
+              areaUnit: 'sqft',
+              price: 1800,
+              currency: 'USD',
+              pricePeriod: 'month',
+              listedDate: '2026-01-10T00:00:00.000Z',
+              latitude: 35.7,
+              longitude: -78.8,
+            },
+          ],
+        }),
     });
   });
 
@@ -48,14 +60,22 @@ describe('Rentals', () => {
     });
   });
 
-  it('searches apartment and condo listings using browser coordinates', async () => {
+  it('searches ListingRail with browser coordinates and displays rental details', async () => {
     render(<Rentals />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
-    expect(await screen.findByText('100 Main St, Raleigh, NC 27601')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Downtown Raleigh apartment',
+      })
+    ).toBeInTheDocument();
     expect(screen.getByText('$1,800 / month')).toBeInTheDocument();
     expect(screen.getByText('2 bedrooms')).toBeInTheDocument();
     expect(screen.getByText('1 bath')).toBeInTheDocument();
-    expect(screen.getByText('900 sq ft')).toBeInTheDocument();
+    expect(screen.getByText('900 sqft')).toBeInTheDocument();
+    expect(screen.getByText('Listings near you').parentElement).toHaveTextContent(
+      '27601'
+    );
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/rentals',
       expect.objectContaining({
@@ -63,33 +83,35 @@ describe('Rentals', () => {
         body: JSON.stringify({
           latitude: 35.7,
           longitude: -78.8,
-          radiusMiles: 10,
-          propertyType: 'Apartment|Condo',
+          source: 'zillow-rentals',
         }),
       })
     );
+    expect(
+      screen.getByRole('link', { name: 'View listing' })
+    ).toHaveAttribute('href', 'https://rentals.example.com/listing/1');
   });
 
-  it('searches a selected property type and radius', async () => {
+  it('searches a different rental portal only after submitting the new source', async () => {
     render(<Rentals />);
-    await screen.findByText('100 Main St, Raleigh, NC 27601');
-
-    fireEvent.change(screen.getByLabelText('Property type'), {
-      target: { value: 'Townhouse' },
-    });
-    fireEvent.change(screen.getByLabelText('Search radius'), {
-      target: { value: '25' },
+    await screen.findByRole('heading', {
+      name: 'Downtown Raleigh apartment',
     });
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+    fireEvent.change(screen.getByLabelText('Rental portal'), {
+      target: { value: 'apartments-com' },
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Search rentals' }));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
     expect(global.fetch).toHaveBeenLastCalledWith(
       '/api/rentals',
       expect.objectContaining({
         body: JSON.stringify({
           latitude: 35.7,
           longitude: -78.8,
-          radiusMiles: 25,
-          propertyType: 'Townhouse',
+          source: 'apartments-com',
         }),
       })
     );
@@ -112,15 +134,16 @@ describe('Rentals', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search coordinates' }));
 
-    expect(await screen.findByText('100 Main St, Raleigh, NC 27601')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Downtown Raleigh apartment' })
+    ).toBeInTheDocument();
     expect(global.fetch).toHaveBeenLastCalledWith(
       '/api/rentals',
       expect.objectContaining({
         body: JSON.stringify({
           latitude: 35.7,
           longitude: -78.8,
-          radiusMiles: 10,
-          propertyType: 'Apartment|Condo',
+          source: 'zillow-rentals',
         }),
       })
     );
@@ -138,6 +161,8 @@ describe('Rentals', () => {
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('100 Main St, Raleigh, NC 27601')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Downtown Raleigh apartment' })
+    ).toBeInTheDocument();
   });
 });

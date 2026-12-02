@@ -145,6 +145,16 @@
   line-height: 1.5;
 }
 
+.rentals-error > a {
+  display: inline-block;
+  margin: 0 0.75rem 0.75rem 0;
+  color: #4f46e5;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .rentals-error button,
 .rentals-manual-form > button {
   border-color: #4338ca;
@@ -223,6 +233,17 @@
   letter-spacing: -0.03em;
 }
 
+.rentals-provider-notice {
+  margin: 0 0 1rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.75rem;
+  background: var(--theme-bg);
+  padding: 0.75rem 0.9rem;
+  color: var(--theme-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
 .rentals-coordinates,
 .rentals-result-count {
   margin: 0.35rem 0 0;
@@ -250,6 +271,13 @@
 
 .rental-card-content {
   padding: 1rem;
+}
+
+.rental-photo {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  object-fit: cover;
 }
 
 .rental-card-topline,
@@ -286,6 +314,13 @@
   font-size: 0.95rem;
   font-weight: 650;
   line-height: 1.4;
+}
+
+.rental-address {
+  margin: 0.4rem 0 0;
+  color: var(--theme-muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
 }
 
 .rental-details {
@@ -327,6 +362,13 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   white-space: nowrap;
+}
+
+.rental-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
 }
 
 .rentals-empty-state {
