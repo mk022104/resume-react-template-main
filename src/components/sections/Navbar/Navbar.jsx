@@ -16,6 +16,7 @@ import Group from '../../pages/Group/Group.js';
 import Weather from '../../pages/Weather/Weather';
 import Places from '../../pages/Places/Places';
 import FlightDetails from '../../pages/FlightDetails/FlightDetails';
+import Rentals from '../../pages/Rentals/Rentals';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -176,6 +177,7 @@ const Navbar = () => {
           <Route exact path="/weather" component={Weather} />
           <Route exact path="/places" component={Places} />
           <Route exact path="/flight-details" component={FlightDetails} />
+          <Route exact path="/rentals" component={Rentals} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>
