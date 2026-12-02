@@ -156,6 +156,7 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
     departure_id: normalizeAirport(body.origin),
     arrival_id: normalizeAirport(body.destination),
     outbound_date: body.departureDate,
+    type: body.tripType === 'round-trip' ? '1' : '2',
     adults: String(body.passengers),
     currency: 'USD',
     hl: 'en',
@@ -195,7 +196,7 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
       data.search_metadata?.google_flights_link ||
       'https://www.google.com/travel/flights';
 
-    const results = options.map((option, index) =>
+    const results = options.map((option) =>
       mapOption(
         option,
         bookingUrl,

@@ -75,7 +75,24 @@ describe('SerpApi flight search handler', () => {
     expect(requestedUrl.searchParams.get('departure_id')).toBe('RDU');
     expect(requestedUrl.searchParams.get('arrival_id')).toBe('JFK');
     expect(requestedUrl.searchParams.get('outbound_date')).toBe('2099-01-10');
+    expect(requestedUrl.searchParams.get('type')).toBe('1');
     expect(requestedUrl.searchParams.get('return_date')).toBe('2099-01-15');
+  });
+
+  it('marks one-way searches as type 2 and omits the return date', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ best_flights: [], other_flights: [] }),
+    });
+
+    await handleSerpApiFlightSearch({
+      method: 'POST',
+      body: makeSearch({ tripType: 'one-way' }),
+    });
+
+    const requestedUrl = new URL(global.fetch.mock.calls[0][0]);
+    expect(requestedUrl.searchParams.get('type')).toBe('2');
+    expect(requestedUrl.searchParams.has('return_date')).toBe(false);
   });
 
   it('returns a configuration error before calling SerpApi', async () => {
