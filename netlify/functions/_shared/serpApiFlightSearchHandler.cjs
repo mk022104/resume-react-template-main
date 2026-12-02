@@ -78,7 +78,7 @@ const splitDateTime = (value) => {
   return { date: date || '', time: time || '' };
 };
 
-const mapSegment = (legs, fallbackReturnDate) => {
+const mapSegment = (legs, fallbackReturnDate, layovers = []) => {
   if (!Array.isArray(legs) || !legs.length) return null;
   const first = legs[0];
   const last = legs[legs.length - 1];
@@ -88,6 +88,8 @@ const mapSegment = (legs, fallbackReturnDate) => {
   return {
     departure: first.departure_airport?.id || first.departure_airport?.name || '',
     arrival: last.arrival_airport?.id || last.arrival_airport?.name || '',
+    departure_name: first.departure_airport?.name || '',
+    arrival_name: last.arrival_airport?.name || '',
     departure_date: firstDeparture.date,
     departure_time: firstDeparture.time,
     arrival_date: lastArrival.date || fallbackReturnDate,
@@ -96,9 +98,37 @@ const mapSegment = (legs, fallbackReturnDate) => {
       (total, leg) => total + (Number(leg.duration) || 0),
       0
     ),
-    legs: legs.map((leg) => ({
-      flight_number: leg.flight_number || '',
-    })),
+    legs: legs.map((leg) => {
+      const departure = splitDateTime(leg.departure_airport?.time);
+      const arrival = splitDateTime(leg.arrival_airport?.time);
+      return {
+        airline: leg.airline || '',
+        flight_number: leg.flight_number || '',
+        departure: leg.departure_airport?.id || '',
+        departure_name: leg.departure_airport?.name || '',
+        departure_date: departure.date,
+        departure_time: departure.time,
+        arrival: leg.arrival_airport?.id || '',
+        arrival_name: leg.arrival_airport?.name || '',
+        arrival_date: arrival.date,
+        arrival_time: arrival.time,
+        duration_minutes: Number(leg.duration) || 0,
+        airplane: leg.airplane || '',
+        travel_class: leg.travel_class || '',
+        legroom: leg.legroom || '',
+        details: Array.isArray(leg.extensions)
+          ? leg.extensions.filter((detail) => typeof detail === 'string')
+          : [],
+      };
+    }),
+    layovers: Array.isArray(layovers)
+      ? layovers.map((layover) => ({
+          airport: layover.name || layover.id || 'Airport unavailable',
+          code: layover.id || '',
+          duration_minutes: Number(layover.duration) || 0,
+          overnight: Boolean(layover.overnight),
+        }))
+      : [],
   };
 };
 
@@ -117,8 +147,19 @@ const mapOption = (option, bookingUrl, tripType, departureDate, returnDate) => {
     }
   }
 
-  const outbound = mapSegment(outboundLegs, departureDate);
+  const outbound = mapSegment(outboundLegs, departureDate, option.layovers);
   const returnSegment = mapSegment(returnLegs, returnDate);
+  const details = [
+    ...(Array.isArray(option.extensions) ? option.extensions : []),
+    ...legs.flatMap((leg) => (Array.isArray(leg.extensions) ? leg.extensions : [])),
+  ].filter((detail) => typeof detail === 'string');
+  const uniqueDetails = [...new Set(details)];
+  const mealInformation = uniqueDetails.filter((detail) =>
+    /meal|food|snack|beverage|drink|refreshment/i.test(detail)
+  );
+  const baggageInformation = uniqueDetails.filter((detail) =>
+    /baggage|carry-on|checked bag/i.test(detail)
+  );
   const airlineNames = [
     ...new Set(
       legs.map((leg) => leg.airline).filter((airline) => typeof airline === 'string')
@@ -138,6 +179,10 @@ const mapOption = (option, bookingUrl, tripType, departureDate, returnDate) => {
     total_duration_minutes: Number(option.total_duration) || 0,
     outbound,
     return: returnSegment,
+    meal_information: mealInformation,
+    baggage: baggageInformation.join(' · '),
+    other_details: uniqueDetails,
+    carbon_emissions: option.carbon_emissions || null,
     price: Number(option.price),
     currency: 'USD',
     booking_url: bookingUrl,

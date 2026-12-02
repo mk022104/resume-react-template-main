@@ -37,13 +37,31 @@ describe('SerpApi flight search handler', () => {
               total_duration: 125,
               price: 250,
               type: 'Best',
+              extensions: ['Checked baggage for a fee'],
+              carbon_emissions: {
+                this_flight: 450000,
+                typical_for_this_route: 500000,
+                difference_percent: -10,
+              },
               flights: [
                 {
-                  departure_airport: { id: 'RDU', time: '2026-01-10 09:00' },
-                  arrival_airport: { id: 'JFK', time: '2026-01-10 11:05' },
+                  departure_airport: {
+                    id: 'RDU',
+                    name: 'Raleigh-Durham International Airport',
+                    time: '2026-01-10 09:00',
+                  },
+                  arrival_airport: {
+                    id: 'JFK',
+                    name: 'John F. Kennedy International Airport',
+                    time: '2026-01-10 11:05',
+                  },
                   airline: 'Example Airways',
                   flight_number: 'EA123',
                   duration: 125,
+                  airplane: 'Airbus A320',
+                  travel_class: 'Economy',
+                  legroom: '31 in',
+                  extensions: ['Meal provided', 'Free Wi-Fi'],
                 },
               ],
             },
@@ -64,6 +82,25 @@ describe('SerpApi flight search handler', () => {
       is_direct: true,
       price: 250,
       currency: 'USD',
+      meal_information: ['Meal provided'],
+      baggage: 'Checked baggage for a fee',
+      carbon_emissions: {
+        this_flight: 450000,
+        typical_for_this_route: 500000,
+        difference_percent: -10,
+      },
+      outbound: {
+        departure_name: 'Raleigh-Durham International Airport',
+        arrival_name: 'John F. Kennedy International Airport',
+        legs: [
+          expect.objectContaining({
+            airplane: 'Airbus A320',
+            travel_class: 'Economy',
+            legroom: '31 in',
+            details: ['Meal provided', 'Free Wi-Fi'],
+          }),
+        ],
+      },
     });
 
     const requestedUrl = new URL(global.fetch.mock.calls[0][0]);
@@ -80,6 +117,61 @@ describe('SerpApi flight search handler', () => {
     expect(requestedUrl.searchParams.get('stops')).toBe('0');
     expect(requestedUrl.searchParams.get('gl')).toBe('us');
     expect(requestedUrl.searchParams.get('deep_search')).toBe('true');
+  });
+
+  it('maps stopover airports and durations into the itinerary', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          best_flights: [
+            {
+              total_duration: 300,
+              price: 400,
+              flights: [
+                {
+                  departure_airport: { id: 'RDU', time: '2099-01-10 08:00' },
+                  arrival_airport: { id: 'CLT', time: '2099-01-10 09:00' },
+                  duration: 60,
+                  flight_number: 'EA100',
+                },
+                {
+                  departure_airport: { id: 'CLT', time: '2099-01-10 10:30' },
+                  arrival_airport: { id: 'JFK', time: '2099-01-10 12:00' },
+                  duration: 90,
+                  flight_number: 'EA200',
+                },
+              ],
+              layovers: [
+                {
+                  id: 'CLT',
+                  name: 'Charlotte Douglas International Airport',
+                  duration: 90,
+                },
+              ],
+            },
+          ],
+        }),
+    });
+
+    const response = await handleSerpApiFlightSearch({
+      method: 'POST',
+      body: makeSearch(),
+    });
+
+    expect(response.body.results[0].outbound).toMatchObject({
+      departure: 'RDU',
+      arrival: 'JFK',
+      legs: [{ flight_number: 'EA100' }, { flight_number: 'EA200' }],
+      layovers: [
+        {
+          airport: 'Charlotte Douglas International Airport',
+          code: 'CLT',
+          duration_minutes: 90,
+          overnight: false,
+        },
+      ],
+    });
   });
 
   it('marks one-way searches as type 2 and omits the return date', async () => {

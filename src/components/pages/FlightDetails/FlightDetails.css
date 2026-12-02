@@ -484,6 +484,88 @@
   font-size: 0.68rem;
 }
 
+.flight-segment-airports {
+  margin: 0.35rem 0 0;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.flight-leg-list,
+.flight-layover-list,
+.flight-detail-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flight-leg {
+  border-left: 2px solid #c7d2fe;
+  padding: 0.1rem 0 0.1rem 0.7rem;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.flight-leg p {
+  margin: 0.15rem 0 0;
+}
+
+.flight-leg .flight-leg-title {
+  margin-top: 0;
+  color: var(--theme-text);
+  font-weight: 700;
+}
+
+.flight-leg-equipment {
+  color: var(--theme-muted);
+}
+
+.flight-detail-list {
+  gap: 0.2rem;
+  padding-left: 1rem;
+  list-style: disc;
+}
+
+.flight-layover-list {
+  border-radius: 0.55rem;
+  background: var(--theme-surface);
+  padding: 0.6rem 0.7rem;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+}
+
+.flight-offer-details {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--theme-border);
+  padding-top: 0.75rem;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.flight-offer-details h3 {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.flight-offer-details p {
+  margin: 0.35rem 0 0;
+}
+
+.flight-offer-details .flight-local-time-note {
+  margin-top: 0.2rem;
+  font-size: 0.62rem;
+}
+
+.flight-offer-details strong {
+  color: var(--theme-text);
+}
+
 .flight-offer-baggage {
   margin: 0.8rem 0 0;
   color: var(--theme-muted);

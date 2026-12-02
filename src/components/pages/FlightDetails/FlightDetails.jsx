@@ -31,6 +31,11 @@ const getSafeBookingUrl = (value) => {
 
 const FlightSegment = ({ label, segment }) => {
   if (!segment) return null;
+  const airportLabel = (name, code) => {
+    if (name && code && name !== code) return `${name} (${code})`;
+    return name || code || 'Airport unavailable';
+  };
+
   return (
     <div className="flight-segment">
       <p className="flight-segment-label">{label}</p>
@@ -42,13 +47,59 @@ const FlightSegment = ({ label, segment }) => {
           {formatDuration(segment.duration_minutes)}
         </span>
       </div>
-      <p className="flight-segment-times">
-        {segment.departure_date} · {segment.departure_time} – {segment.arrival_time}
+      <p className="flight-segment-airports">
+        {airportLabel(segment.departure_name, segment.departure)} to{' '}
+        {airportLabel(segment.arrival_name, segment.arrival)}
       </p>
-      {Array.isArray(segment.legs) && segment.legs.length > 1 && (
-        <p className="flight-segment-stops">
-          {segment.legs.map((leg) => leg.flight_number).filter(Boolean).join(' · ')}
-        </p>
+      <p className="flight-segment-times">
+        Departs {segment.departure_date} at {segment.departure_time} · Arrives{' '}
+        {segment.arrival_date} at {segment.arrival_time}
+      </p>
+      {Array.isArray(segment.legs) && segment.legs.length > 0 && (
+        <ol className="flight-leg-list" aria-label={`${label} flight segments`}>
+          {segment.legs.map((leg, index) => (
+            <li className="flight-leg" key={`${leg.flight_number || 'leg'}-${index}`}>
+              <p className="flight-leg-title">
+                {leg.airline || 'Flight segment'}
+                {leg.flight_number ? ` · ${leg.flight_number}` : ''}
+              </p>
+              <p>
+                {airportLabel(leg.departure_name, leg.departure)} →{' '}
+                {airportLabel(leg.arrival_name, leg.arrival)}
+              </p>
+              <p>
+                {leg.departure_date} {leg.departure_time} → {leg.arrival_date}{' '}
+                {leg.arrival_time}
+                {Number.isFinite(leg.duration_minutes) &&
+                  ` · ${formatDuration(leg.duration_minutes)}`}
+              </p>
+              {(leg.airplane || leg.travel_class || leg.legroom) && (
+                <p className="flight-leg-equipment">
+                  {[leg.airplane, leg.travel_class, leg.legroom].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {Array.isArray(leg.details) && leg.details.length > 0 && (
+                <ul className="flight-detail-list">
+                  {leg.details.map((detail) => (
+                    <li key={detail}>{detail}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {Array.isArray(segment.layovers) && segment.layovers.length > 0 && (
+        <ul className="flight-layover-list" aria-label={`${label} layovers`}>
+          {segment.layovers.map((layover, index) => (
+            <li key={`${layover.code || layover.airport}-${index}`}>
+              Stop at {layover.airport}
+              {layover.code ? ` (${layover.code})` : ''} · Layover{' '}
+              {formatDuration(layover.duration_minutes)}
+              {layover.overnight ? ' · Overnight' : ''}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -56,6 +107,11 @@ const FlightSegment = ({ label, segment }) => {
 
 const FlightOfferCard = ({ offer }) => {
   const bookingUrl = getSafeBookingUrl(offer.booking_url);
+  const additionalDetails = (offer.other_details || []).filter(
+    (detail) =>
+      !offer.meal_information?.includes(detail) &&
+      !offer.baggage?.split(' · ').includes(detail)
+  );
   const price =
     Number.isFinite(offer.price) && offer.currency
       ? new Intl.NumberFormat('en-US', {
@@ -84,11 +140,35 @@ const FlightOfferCard = ({ offer }) => {
         <FlightSegment label="Outbound" segment={offer.outbound} />
         {offer.return && <FlightSegment label="Return" segment={offer.return} />}
       </div>
-      {offer.baggage && (
-        <p className="flight-offer-baggage">
-          <strong>Baggage:</strong> {offer.baggage}
+      <section className="flight-offer-details" aria-label="Onboard and fare details">
+        <h3>Onboard and fare details</h3>
+        <p className="flight-local-time-note">
+          Flight times are local to each airport.
         </p>
-      )}
+        <p>
+          <strong>Food and drinks:</strong>{' '}
+          {offer.meal_information?.length
+            ? offer.meal_information.join(' · ')
+            : 'Not specified in the flight data.'}
+        </p>
+        <p>
+          <strong>Baggage:</strong>{' '}
+          {offer.baggage || 'Not specified in the flight data.'}
+        </p>
+        {additionalDetails.length > 0 && (
+          <ul className="flight-detail-list">
+            {additionalDetails.map((detail) => (
+              <li key={detail}>{detail}</li>
+            ))}
+          </ul>
+        )}
+        {Number.isFinite(offer.carbon_emissions?.this_flight) && (
+          <p>
+            <strong>Estimated carbon emissions:</strong>{' '}
+            {(offer.carbon_emissions.this_flight / 1000).toFixed(0)} kg CO₂
+          </p>
+        )}
+      </section>
       {bookingUrl && (
         <a
           className="flight-booking-link"

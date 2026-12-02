@@ -77,6 +77,7 @@ describe('FlightDetails', () => {
 
     expect(await screen.findByText('Example Airways')).toBeInTheDocument();
     expect(screen.getByText('$250.00')).toBeInTheDocument();
+    expect(screen.getAllByText(/Not specified in the flight data/)).toHaveLength(2);
     expect(screen.getAllByText('2h 5m')).toHaveLength(2);
     expect(
       container.querySelector('.flight-booking-link')
@@ -112,6 +113,69 @@ describe('FlightDetails', () => {
         )
       ).toBeInTheDocument()
     );
+  });
+
+  it('displays the route, stopover, meals, and aircraft details', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          results: [
+            {
+              airline: 'Example Airways',
+              flight_numbers: ['EA100', 'EA200'],
+              is_direct: false,
+              stops: 1,
+              total_duration_minutes: 300,
+              outbound: {
+                departure: 'RDU',
+                departure_name: 'Raleigh-Durham International Airport',
+                arrival: 'JFK',
+                arrival_name: 'John F. Kennedy International Airport',
+                departure_date: '2099-01-10',
+                departure_time: '08:00',
+                arrival_date: '2099-01-10',
+                arrival_time: '12:00',
+                duration_minutes: 300,
+                legs: [
+                  {
+                    airline: 'Example Airways',
+                    flight_number: 'EA100',
+                    airplane: 'Airbus A320',
+                    travel_class: 'Economy',
+                    details: ['Meal provided'],
+                  },
+                ],
+                layovers: [
+                  {
+                    airport: 'Charlotte Douglas International Airport',
+                    code: 'CLT',
+                    duration_minutes: 90,
+                    overnight: false,
+                  },
+                ],
+              },
+              meal_information: ['Meal provided'],
+              baggage: 'Checked baggage for a fee',
+              other_details: ['Meal provided', 'Checked baggage for a fee'],
+              carbon_emissions: { this_flight: 450000 },
+              currency: 'USD',
+              price: 250,
+            },
+          ],
+        }),
+    });
+
+    render(<FlightDetails />);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: 'RDU' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'JFK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
+
+    expect(await screen.findByText(/Airbus A320/)).toBeInTheDocument();
+    expect(screen.getByText(/Stop at Charlotte Douglas International Airport/)).toBeInTheDocument();
+    expect(screen.getByText('Food and drinks:')).toBeInTheDocument();
+    expect(screen.getByText(/Checked baggage for a fee/)).toBeInTheDocument();
+    expect(screen.getByText(/450 kg CO₂/)).toBeInTheDocument();
   });
 
   it('hides the return date and omits it from a one-way search', async () => {
