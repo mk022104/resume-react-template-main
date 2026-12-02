@@ -100,6 +100,18 @@
   line-height: 1.5;
 }
 
+.flight-airport-status,
+.flight-airport-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+}
+
+.flight-airport-error {
+  color: #b91c1c;
+}
+
 .flight-message {
   margin: 1rem 0 0;
   border: 1px solid var(--theme-border);

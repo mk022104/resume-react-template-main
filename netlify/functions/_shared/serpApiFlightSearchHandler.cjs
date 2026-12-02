@@ -34,6 +34,12 @@ const validateSearch = (body) => {
   ) {
     return 'Enter both a departure and arrival airport.';
   }
+  if (
+    !/^[A-Za-z]{3}$/.test(normalizeAirport(body.origin)) ||
+    !/^[A-Za-z]{3}$/.test(normalizeAirport(body.destination))
+  ) {
+    return 'Select an airport suggestion or enter its 3-letter IATA code.';
+  }
   if (!isValidDate(body.departureDate)) {
     return 'Choose a valid departure date.';
   }

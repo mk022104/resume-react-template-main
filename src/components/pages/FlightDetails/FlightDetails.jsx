@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './FlightDetails.css';
-import airportSuggestions from './airportSuggestions';
 import { searchFlightOffers } from './flightSearchApi';
 
 const getLocalDate = (date) => {
@@ -104,24 +103,76 @@ const FlightOfferCard = ({ offer }) => {
   );
 };
 
-const AirportDatalist = ({ id }) => (
-  <datalist id={id}>
-    {airportSuggestions.map((airport) => (
-      <React.Fragment key={airport.iata}>
-        <option
-          value={`${airport.name} (${airport.iata})`}
-          label={`${airport.city}, ${airport.country}`}
-        />
-        {airport.city !== airport.name && (
+const AirportInput = ({ id, label, value, onChange }) => {
+  const [airports, setAirports] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  const loadAirports = async () => {
+    if (airports.length || isLoading || loadError) return;
+    setIsLoading(true);
+    try {
+      const { default: airportData } = await import('airports');
+      setAirports(
+        airportData.filter(
+          (airport) =>
+            airport.status === 1 &&
+            airport.type === 'airport' &&
+            /^[A-Z]{3}$/.test(airport.iata || '')
+        )
+      );
+    } catch (error) {
+      console.error('Unable to load airport suggestions.', error);
+      setLoadError(true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const query = value.trim().toLowerCase();
+  const matches =
+    query.length < 2
+      ? []
+      : airports
+          .filter((airport) => {
+            const searchable = `${airport.name} ${airport.iata} ${airport.iso}`.toLowerCase();
+            return query.split(/\s+/).every((part) => searchable.includes(part));
+          })
+          .slice(0, 40);
+
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <input
+        autoComplete="off"
+        id={id}
+        list={`${id}-airports`}
+        onChange={onChange}
+        onFocus={loadAirports}
+        placeholder="Search airport name or IATA code"
+        required
+        value={value}
+      />
+      <datalist id={`${id}-airports`}>
+        {matches.map((airport) => (
           <option
-            value={`${airport.city} (${airport.iata})`}
-            label={`${airport.name}, ${airport.country}`}
+            key={`${airport.iata}-${airport.name}`}
+            value={`${airport.name} (${airport.iata})`}
+            label={airport.iso || ''}
           />
-        )}
-      </React.Fragment>
-    ))}
-  </datalist>
-);
+        ))}
+      </datalist>
+      <span className="flight-airport-status" role={isLoading ? 'status' : undefined}>
+        {isLoading ? 'Loading worldwide airport list…' : ''}
+      </span>
+      {loadError && (
+        <span className="flight-airport-error" role="alert">
+          Airport suggestions are unavailable. Enter a 3-letter IATA code.
+        </span>
+      )}
+    </>
+  );
+};
 
 const FlightDetails = () => {
   const today = getLocalDate(new Date());
@@ -156,6 +207,12 @@ const FlightDetails = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    const airportInputPattern = /^(?:[A-Za-z]{3}|.+\([A-Za-z]{3}\))$/;
+    if (!airportInputPattern.test(origin.trim()) || !airportInputPattern.test(destination.trim())) {
+      setMessage('Select an airport suggestion or enter its 3-letter IATA code.');
+      setStatus('error');
+      return;
+    }
     requestController.current?.abort();
     const controller = new AbortController();
     requestController.current = controller;
@@ -247,30 +304,20 @@ const FlightDetails = () => {
 
         <div className="flight-search-grid">
           <div className="flight-field">
-            <label htmlFor="flight-origin">From</label>
-            <input
-              autoComplete="off"
+            <AirportInput
               id="flight-origin"
-              list="flight-origin-airports"
+              label="From"
               onChange={(event) => setOrigin(event.target.value)}
-              placeholder="Airport, city, or IATA code"
-              required
               value={origin}
             />
-            <AirportDatalist id="flight-origin-airports" />
           </div>
           <div className="flight-field">
-            <label htmlFor="flight-destination">To</label>
-            <input
-              autoComplete="off"
+            <AirportInput
               id="flight-destination"
-              list="flight-destination-airports"
+              label="To"
               onChange={(event) => setDestination(event.target.value)}
-              placeholder="Airport, city, or IATA code"
-              required
               value={destination}
             />
-            <AirportDatalist id="flight-destination-airports" />
           </div>
           <div className="flight-field">
             <label htmlFor="flight-departure-date">Departure date</label>
@@ -316,8 +363,8 @@ const FlightDetails = () => {
           </div>
         </div>
         <p className="flight-search-hint">
-          Start typing to see popular airport suggestions, or enter any airport,
-          city, or IATA code.
+          Search worldwide airports by name or enter a 3-letter IATA code. Select an
+          airport suggestion before searching.
         </p>
         <button
           className="flight-search-button"

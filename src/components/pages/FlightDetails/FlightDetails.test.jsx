@@ -45,16 +45,16 @@ describe('FlightDetails', () => {
     });
 
     const { container } = render(<FlightDetails />);
-    expect(
-      container.querySelector(
-        '#flight-origin-airports option[value="Raleigh-Durham International Airport (RDU)"]'
-      )
-    ).toBeInTheDocument();
-    expect(
-      container.querySelector(
-        '#flight-origin-airports option[value="Raleigh-Durham (RDU)"]'
-      )
-    ).toBeInTheDocument();
+    const originInput = screen.getByLabelText('From');
+    fireEvent.focus(originInput);
+    fireEvent.change(originInput, { target: { value: 'Raleigh' } });
+    await waitFor(() =>
+      expect(
+        container.querySelector(
+          '#flight-origin-airports option[value="Raleigh Durham International Airport (RDU)"]'
+        )
+      ).toBeInTheDocument()
+    );
     fireEvent.change(screen.getByLabelText('From'), {
       target: { value: 'Raleigh-Durham International Airport (RDU)' },
     });
@@ -92,6 +92,21 @@ describe('FlightDetails', () => {
           tripType: 'round-trip',
         }),
       })
+    );
+  });
+
+  it('searches the worldwide airport list, including smaller airports', async () => {
+    const { container } = render(<FlightDetails />);
+    const originInput = screen.getByLabelText('From');
+    fireEvent.focus(originInput);
+    fireEvent.change(originInput, { target: { value: 'Utirik' } });
+
+    await waitFor(() =>
+      expect(
+        container.querySelector(
+          '#flight-origin-airports option[value="Utirik Airport (UTK)"]'
+        )
+      ).toBeInTheDocument()
     );
   });
 
@@ -140,10 +155,10 @@ describe('FlightDetails', () => {
 
     render(<FlightDetails />);
     fireEvent.change(screen.getByLabelText('From'), {
-      target: { value: 'New York' },
+      target: { value: 'RDU' },
     });
     fireEvent.change(screen.getByLabelText('To'), {
-      target: { value: 'London' },
+      target: { value: 'JFK' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
 

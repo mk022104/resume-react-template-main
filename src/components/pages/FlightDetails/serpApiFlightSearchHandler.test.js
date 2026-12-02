@@ -140,4 +140,17 @@ describe('SerpApi flight search handler', () => {
     expect(response.body.error).toBe('Choose between 1 and 9 passengers.');
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('requires an airport selection or a three-letter IATA code', async () => {
+    const response = await handleSerpApiFlightSearch({
+      method: 'POST',
+      body: makeSearch({ origin: 'London' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      'Select an airport suggestion or enter its 3-letter IATA code.'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });
