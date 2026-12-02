@@ -181,6 +181,7 @@ const FlightDetails = () => {
   const [departureDate, setDepartureDate] = useState(today);
   const [returnDate, setReturnDate] = useState(addDays(today, 7));
   const [passengers, setPassengers] = useState('1');
+  const [stops, setStops] = useState('any');
   const [tripType, setTripType] = useState('round-trip');
   const [results, setResults] = useState([]);
   const [resultSummary, setResultSummary] = useState(null);
@@ -228,6 +229,7 @@ const FlightDetails = () => {
       departureDate,
       ...(tripType === 'round-trip' ? { returnDate } : {}),
       passengers: Number(passengers),
+      stops,
       tripType,
     };
 
@@ -347,6 +349,19 @@ const FlightDetails = () => {
               />
             </div>
           )}
+          <div className="flight-field">
+            <label htmlFor="flight-stops">Maximum stops</label>
+            <select
+              id="flight-stops"
+              onChange={(event) => setStops(event.target.value)}
+              value={stops}
+            >
+              <option value="any">Any number of stops</option>
+              <option value="nonstop">Nonstop only</option>
+              <option value="one-stop">Up to 1 stop</option>
+              <option value="two-stops">Up to 2 stops</option>
+            </select>
+          </div>
           <div className="flight-field flight-passengers-field">
             <label htmlFor="flight-passengers">Passengers</label>
             <select

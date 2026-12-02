@@ -77,6 +77,7 @@ describe('SerpApi flight search handler', () => {
     expect(requestedUrl.searchParams.get('outbound_date')).toBe('2099-01-10');
     expect(requestedUrl.searchParams.get('type')).toBe('1');
     expect(requestedUrl.searchParams.get('return_date')).toBe('2099-01-15');
+    expect(requestedUrl.searchParams.get('stops')).toBe('0');
     expect(requestedUrl.searchParams.get('gl')).toBe('us');
     expect(requestedUrl.searchParams.get('deep_search')).toBe('true');
   });
@@ -89,11 +90,12 @@ describe('SerpApi flight search handler', () => {
 
     await handleSerpApiFlightSearch({
       method: 'POST',
-      body: makeSearch({ tripType: 'one-way' }),
+      body: makeSearch({ tripType: 'one-way', stops: 'one-stop' }),
     });
 
     const requestedUrl = new URL(global.fetch.mock.calls[0][0]);
     expect(requestedUrl.searchParams.get('type')).toBe('2');
+    expect(requestedUrl.searchParams.get('stops')).toBe('2');
     expect(requestedUrl.searchParams.has('return_date')).toBe(false);
   });
 
@@ -151,6 +153,17 @@ describe('SerpApi flight search handler', () => {
     expect(response.body.error).toBe(
       'Select an airport suggestion or enter its 3-letter IATA code.'
     );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported stop preferences', async () => {
+    const response = await handleSerpApiFlightSearch({
+      method: 'POST',
+      body: makeSearch({ stops: 'three-stops' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Choose a valid maximum number of stops.');
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });

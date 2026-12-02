@@ -1,5 +1,11 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const REQUEST_TIMEOUT_MS = 25000;
+const SERPAPI_STOPS_BY_PREFERENCE = {
+  any: '0',
+  nonstop: '1',
+  'one-stop': '2',
+  'two-stops': '3',
+};
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -56,6 +62,12 @@ const validateSearch = (body) => {
   }
   if (!Number.isInteger(body.passengers) || body.passengers < 1 || body.passengers > 9) {
     return 'Choose between 1 and 9 passengers.';
+  }
+  if (
+    body.stops !== undefined &&
+    !Object.prototype.hasOwnProperty.call(SERPAPI_STOPS_BY_PREFERENCE, body.stops)
+  ) {
+    return 'Choose a valid maximum number of stops.';
   }
   return null;
 };
@@ -168,6 +180,7 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
     gl: 'us',
     hl: 'en',
     deep_search: 'true',
+    stops: SERPAPI_STOPS_BY_PREFERENCE[body.stops || 'any'],
   });
   if (body.tripType === 'round-trip') {
     params.set('return_date', body.returnDate);

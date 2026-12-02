@@ -70,6 +70,9 @@ describe('FlightDetails', () => {
     fireEvent.change(screen.getByLabelText('Passengers'), {
       target: { value: '2' },
     });
+    fireEvent.change(screen.getByLabelText('Maximum stops'), {
+      target: { value: 'one-stop' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Search flights' }));
 
     expect(await screen.findByText('Example Airways')).toBeInTheDocument();
@@ -89,6 +92,7 @@ describe('FlightDetails', () => {
           departureDate: '2099-01-10',
           returnDate: '2099-01-15',
           passengers: 2,
+          stops: 'one-stop',
           tripType: 'round-trip',
         }),
       })
@@ -130,6 +134,7 @@ describe('FlightDetails', () => {
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     const sentSearch = JSON.parse(global.fetch.mock.calls[0][1].body);
     expect(sentSearch.tripType).toBe('one-way');
+    expect(sentSearch.stops).toBe('any');
     expect(sentSearch).not.toHaveProperty('returnDate');
     expect(await screen.findByRole('status')).toHaveTextContent(
       'No flights were found for those dates.'
