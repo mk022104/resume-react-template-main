@@ -107,6 +107,8 @@
 .place-map-link:focus-visible,
 .place-details-toggle:focus-visible,
 .place-detail-links a:focus-visible,
+.place-photo-credit a:focus-visible,
+.place-opening-hours a:focus-visible,
 .places-attribution a:focus-visible {
   outline: 3px solid rgba(99, 102, 241, 0.45);
   outline-offset: 3px;
@@ -458,6 +460,57 @@
   object-fit: cover;
 }
 
+.place-photo-credit {
+  margin: 0.4rem 0 0;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+}
+
+.place-photo-credit a,
+.place-opening-hours a {
+  color: #4f46e5;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.place-opening-hours {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.8rem;
+  background: var(--theme-bg);
+  padding: 0.8rem;
+}
+
+.place-opening-hours h4,
+.place-opening-hours p {
+  margin: 0;
+}
+
+.place-opening-hours h4 {
+  color: var(--theme-text);
+  font-size: 0.8rem;
+}
+
+.place-opening-hours p {
+  color: var(--theme-text);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.place-opening-hours small {
+  color: var(--theme-muted);
+  font-size: 0.67rem;
+  line-height: 1.4;
+}
+
+.place-opening-hours a {
+  width: fit-content;
+  font-size: 0.68rem;
+}
+
 .place-description {
   margin: 0.85rem 0 0;
   color: var(--theme-muted);
@@ -675,5 +728,10 @@
 :root[data-theme='dark'] .place-map-link,
 :root[data-theme='dark'] .place-detail-links a,
 :root[data-theme='dark'] .places-attribution a {
+  color: #a5b4fc;
+}
+
+:root[data-theme='dark'] .place-photo-credit a,
+:root[data-theme='dark'] .place-opening-hours a {
   color: #a5b4fc;
 }

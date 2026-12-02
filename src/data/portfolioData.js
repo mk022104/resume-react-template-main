@@ -53,6 +53,7 @@ export const portfolioData = {
     { title: 'Info', to: '/group' },
     { title: 'Weather', to: '/weather' },
     { title: 'Places to Visit', to: '/places' },
+    { title: 'Flight details', to: '/flight-details' },
   ],
   routeMetadata: {
     '/about': {
@@ -93,6 +94,11 @@ export const portfolioData = {
       title: 'Places to Visit | Madhukar Ganga',
       description:
         'Discover popular attractions and places to visit near your current location.',
+    },
+    '/flight-details': {
+      title: 'Flight details | Madhukar Ganga',
+      description:
+        'Search live flight prices by airport, travel dates, and passenger count.',
     },
   },
   about: {

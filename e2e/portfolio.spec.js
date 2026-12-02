@@ -77,20 +77,33 @@ test.describe('Portfolio application', () => {
     });
     await page.route('**/api/places', async (route) => {
       const request = route.request().postDataJSON();
+      let responseBody;
+      if (request.action === 'nearby') {
+        responseBody = nearbyPlaces;
+      } else if (request.action === 'details') {
+        responseBody = {
+          xid: request.xid,
+          name: 'Local place',
+          wikipedia: 'https://en.wikipedia.org/wiki/Local_place',
+          otm: 'https://opentripmap.com/en/card/mobile-place',
+          wikipedia_extracts: { text: 'A nearby place.' },
+        };
+      } else {
+        responseBody = {
+          place: {
+            type: 'way',
+            id: 123,
+            name: 'Local place',
+            openingHours: 'Mo-Su 09:00-17:00',
+            image: 'https://images.example.com/local-place.jpg',
+          },
+        };
+      }
+
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          request.action === 'nearby'
-            ? nearbyPlaces
-            : {
-                xid: request.xid,
-                name: 'Local place',
-                wikipedia: 'https://en.wikipedia.org/wiki/Local_place',
-                otm: 'https://opentripmap.com/en/card/mobile-place',
-                wikipedia_extracts: { text: 'A nearby place.' },
-              }
-        ),
+        body: JSON.stringify(responseBody),
       });
     });
     await openPortfolio(page, '/places');
@@ -98,7 +111,7 @@ test.describe('Portfolio application', () => {
     const refreshButton = page.getByRole('button', { name: 'Refresh places' });
     await expect(refreshButton).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Popular nearby places' })
+      page.getByRole('heading', { name: 'Popular places near you' })
     ).toBeVisible();
     await page
       .getByRole('button', { name: 'Details & description' })
@@ -107,9 +120,10 @@ test.describe('Portfolio application', () => {
     await expect(
       page.getByRole('link', { name: /Read on Wikipedia/ })
     ).toBeVisible();
+    await expect(page.getByText('Mo-Su 09:00-17:00')).toBeVisible();
     const results = page.locator('.places-results');
     const actionControls = page.locator(
-      '.places-category, .place-map-link, .place-details-toggle, .place-detail-links a'
+      '.places-category, .place-map-link, .place-details-toggle, .place-detail-links a, .place-opening-hours a, .place-photo-credit a'
     );
 
     for (const width of [280, 300, 320, 360, 375, 390, 430, 640, 700, 767]) {

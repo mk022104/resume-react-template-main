@@ -121,6 +121,54 @@ const getKinds = (place) =>
     ? place.kinds.split(',').map((kind) => kind.trim()).filter(Boolean)
     : [];
 
+const getSecureImageUrl = (value) => {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch (error) {
+    return '';
+  }
+};
+
+const getWikimediaFileName = (value) => {
+  if (typeof value !== 'string') return '';
+  const match = value
+    .trim()
+    .match(/^(?:https?:\/\/commons\.wikimedia\.org\/wiki\/)?File:(.+)$/i);
+  const fileName = match?.[1]?.split(/[?#]/)[0].replace(/_/g, ' ').trim();
+  return fileName && !fileName.toLowerCase().startsWith('category:')
+    ? fileName
+    : '';
+};
+
+const getWikimediaImageUrl = (value) => {
+  const fileName = getWikimediaFileName(value);
+  return fileName
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(
+        fileName
+      )}?width=640`
+    : '';
+};
+
+const getWikimediaPageUrl = (value) => {
+  const fileName = getWikimediaFileName(value);
+  return fileName
+    ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(fileName)}`
+    : '';
+};
+
+const getOpenStreetMapImageUrl = (place) =>
+  getWikimediaImageUrl(place?.image) ||
+  getSecureImageUrl(place?.image) ||
+  getWikimediaImageUrl(place?.wikimediaCommons);
+
+const getOpenStreetMapElementUrl = (place) =>
+  ['node', 'way', 'relation'].includes(place?.type) &&
+  Number.isInteger(place?.id)
+    ? `https://www.openstreetmap.org/${place.type}/${place.id}`
+    : '';
+
 const Places = () => {
   const [status, setStatus] = useState('locating');
   const [coordinates, setCoordinates] = useState(null);
@@ -137,8 +185,11 @@ const Places = () => {
   const [expandedPlaceId, setExpandedPlaceId] = useState(null);
   const [detailsById, setDetailsById] = useState({});
   const [detailsErrorById, setDetailsErrorById] = useState({});
+  const [osmDetailsById, setOsmDetailsById] = useState({});
+  const [osmErrorById, setOsmErrorById] = useState({});
   const [loadingDetailsId, setLoadingDetailsId] = useState(null);
   const detailsRequestsRef = useRef({});
+  const osmRequestsRef = useRef({});
 
   useEffect(() => {
     let isActive = true;
@@ -154,6 +205,8 @@ const Places = () => {
     setExpandedPlaceId(null);
     setDetailsById({});
     setDetailsErrorById({});
+    setOsmDetailsById({});
+    setOsmErrorById({});
 
     getBrowserLocation(LOCATION_OPTIONS)
       .then((currentCoordinates) => {
@@ -283,6 +336,48 @@ const Places = () => {
     return request;
   }, []);
 
+  const loadOpenStreetMapDetails = useCallback((place) => {
+    if (osmRequestsRef.current[place.xid]) {
+      return osmRequestsRef.current[place.xid];
+    }
+
+    if (
+      !place.point ||
+      !Number.isFinite(place.point.lat) ||
+      !Number.isFinite(place.point.lon) ||
+      !place.name
+    ) {
+      return Promise.reject(
+        new Error('OpenStreetMap details are unavailable for this place.')
+      );
+    }
+
+    const request = requestPlaces('osmDetails', {
+      name: place.name,
+      latitude: place.point.lat,
+      longitude: place.point.lon,
+    })
+      .then((result) => {
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !Object.prototype.hasOwnProperty.call(result, 'place')
+      ) {
+          throw new Error('OpenStreetMap returned incomplete place details.');
+        }
+        setOsmDetailsById((current) => ({
+          ...current,
+          [place.xid]: result.place,
+        }));
+        return result.place;
+      })
+      .finally(() => {
+        delete osmRequestsRef.current[place.xid];
+      });
+    osmRequestsRef.current[place.xid] = request;
+    return request;
+  }, []);
+
   const openPlaceDetails = async (place) => {
     if (expandedPlaceId === place.xid) {
       setExpandedPlaceId(null);
@@ -291,16 +386,38 @@ const Places = () => {
 
     setExpandedPlaceId(place.xid);
     setDetailsErrorById((current) => ({ ...current, [place.xid]: '' }));
-    if (detailsById[place.xid]) return;
+    const hasOsmDetails = Object.prototype.hasOwnProperty.call(
+      osmDetailsById,
+      place.xid
+    );
+    if (detailsById[place.xid] && hasOsmDetails) return;
 
     setLoadingDetailsId(place.xid);
+    setOsmErrorById((current) => ({ ...current, [place.xid]: '' }));
+    const requests = [];
+    if (!detailsById[place.xid]) {
+      requests.push(
+        loadPlaceDetails(place).catch((error) => {
+          setDetailsErrorById((current) => ({
+            ...current,
+            [place.xid]: error.message,
+          }));
+        })
+      );
+    }
+    if (!hasOsmDetails) {
+      requests.push(
+        loadOpenStreetMapDetails(place).catch((error) => {
+          setOsmErrorById((current) => ({
+            ...current,
+            [place.xid]: error.message,
+          }));
+        })
+      );
+    }
+
     try {
-      await loadPlaceDetails(place);
-    } catch (error) {
-      setDetailsErrorById((current) => ({
-        ...current,
-        [place.xid]: error.message,
-      }));
+      await Promise.all(requests);
     } finally {
       setLoadingDetailsId(null);
     }
@@ -358,7 +475,9 @@ const Places = () => {
         Your browser may ask to use your location the first time. We reuse saved
         coordinates for weather and places near you. If location is unavailable,
         you can enter coordinates manually. Coordinates are sent to OpenTripMap
-        to find popular places within {formatRadius(radiusMiles)}.
+        to find places within {formatRadius(radiusMiles)}. When you open a
+        place’s details, its name and approximate coordinates are also sent to
+        OpenStreetMap to look up opening hours and photo references.
       </p>
 
       {status === 'locating' || status === 'loading' ? (
@@ -475,6 +594,26 @@ const Places = () => {
               {filteredPlaces.map((place) => {
                 const isExpanded = expandedPlaceId === place.xid;
                 const details = detailsById[place.xid];
+                const osmDetails = osmDetailsById[place.xid];
+                const hasOsmDetails = Object.prototype.hasOwnProperty.call(
+                  osmDetailsById,
+                  place.xid
+                );
+                const photoUrl =
+                  getSecureImageUrl(details?.preview?.source) ||
+                  getSecureImageUrl(details?.image) ||
+                  getOpenStreetMapImageUrl(osmDetails);
+                const wikimediaReference = [
+                  osmDetails?.wikimediaCommons,
+                  osmDetails?.image,
+                ].find((reference) => getWikimediaFileName(reference));
+                const wikimediaImageUrl =
+                  getWikimediaImageUrl(wikimediaReference);
+                const wikimediaPageUrl =
+                  getWikimediaPageUrl(wikimediaReference);
+                const osmRecordUrl = getOpenStreetMapElementUrl(osmDetails);
+                const isWikimediaPhoto =
+                  Boolean(wikimediaImageUrl) && photoUrl === wikimediaImageUrl;
                 const kinds = getKinds(place)
                   .filter((kind) => kind !== 'interesting_places')
                   .slice(0, 3);
@@ -508,6 +647,7 @@ const Places = () => {
                         <PlaceThumbnail
                           place={place}
                           details={details}
+                          osmDetails={osmDetails}
                           onLoadDetails={loadPlaceDetails}
                         />
                         <div className="place-card-main">
@@ -566,15 +706,31 @@ const Places = () => {
                             {detailsErrorById[place.xid]}
                           </p>
                         ) : null}
+                        {osmErrorById[place.xid] ? (
+                          <p className="place-details-error" role="status">
+                            {osmErrorById[place.xid]}
+                          </p>
+                        ) : null}
                         {details ? (
                           <>
-                            {details.preview?.source || details.image ? (
+                            {photoUrl ? (
                               <img
                                 className="place-photo"
-                                src={details.preview?.source || details.image}
+                                src={photoUrl}
                                 alt={`A view of ${place.name || 'this place'}`}
                                 loading="lazy"
                               />
+                            ) : null}
+                            {isWikimediaPhoto && wikimediaPageUrl ? (
+                              <p className="place-photo-credit">
+                                Photo: <a
+                                  href={wikimediaPageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Wikimedia Commons
+                                </a>
+                              </p>
                             ) : null}
                             <p className="place-description">
                               {details.wikipedia_extracts?.text ||
@@ -612,6 +768,37 @@ const Places = () => {
                             </div>
                           </>
                         ) : null}
+                        {hasOsmDetails ? (
+                          osmDetails ? (
+                            <section
+                              className="place-opening-hours"
+                              aria-label="Opening hours from OpenStreetMap"
+                            >
+                              <h4>Opening hours</h4>
+                              <p>
+                                {osmDetails.openingHours ||
+                                  'Not listed in OpenStreetMap.'}
+                              </p>
+                              <small>
+                                Hours may be incomplete or out of date.
+                              </small>
+                              {osmRecordUrl ? (
+                                <a
+                                  href={osmRecordUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  OpenStreetMap record
+                                  <span aria-hidden="true"> ↗</span>
+                                </a>
+                              ) : null}
+                            </section>
+                          ) : (
+                            <p className="place-details-status">
+                              No matching OpenStreetMap record was found.
+                            </p>
+                          )
+                        ) : null}
                       </div>
                     ) : null}
                   </article>
@@ -638,6 +825,14 @@ const Places = () => {
             Place information provided by{' '}
             <a href="https://opentripmap.com/" target="_blank" rel="noreferrer">
               OpenTripMap
+            </a>{' '}
+            and data © OpenStreetMap{' '}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+            >
+              contributors
             </a>
           </p>
         </section>
@@ -646,7 +841,7 @@ const Places = () => {
   );
 };
 
-const PlaceThumbnail = ({ place, details, onLoadDetails }) => {
+const PlaceThumbnail = ({ place, details, osmDetails, onLoadDetails }) => {
   const thumbnailRef = useRef(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
@@ -655,7 +850,10 @@ const PlaceThumbnail = ({ place, details, onLoadDetails }) => {
     place.image,
     details?.preview?.source,
     details?.image,
-  ].find((source) => typeof source === 'string' && source.startsWith('https://'));
+    getOpenStreetMapImageUrl(osmDetails),
+  ]
+    .map(getSecureImageUrl)
+    .find(Boolean);
 
   useEffect(() => {
     if (imageUrl || details || isUnavailable) return undefined;

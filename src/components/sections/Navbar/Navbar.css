@@ -8,6 +8,16 @@
   color: #fff;
 }
 
+.primary-nav-list {
+  width: 100%;
+}
+
+@media (min-width: 1280px) {
+  .primary-nav-list {
+    justify-content: space-between;
+  }
+}
+
 .primary-nav-link--active {
   background-color: #4338ca;
   color: #fff;

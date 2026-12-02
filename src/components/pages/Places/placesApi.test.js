@@ -128,6 +128,75 @@ describe('OpenTripMap Places API handler', () => {
     expect(global.fetch.mock.calls[0][0]).toContain('/places/xid/N123?');
   });
 
+  it('finds matching OpenStreetMap hours and image tags near a place', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          elements: [
+            {
+              type: 'way',
+              id: 12,
+              center: { lat: 35.701, lon: -78.8 },
+              tags: {
+                name: 'Local Theatre',
+                opening_hours: 'Mo-Fr 10:00-22:00',
+                wikimedia_commons: 'File:Local Theatre.jpg',
+              },
+            },
+            {
+              type: 'node',
+              id: 34,
+              lat: 35.7,
+              lon: -78.8,
+              tags: { name: 'Local Theatre' },
+            },
+          ],
+        }),
+    });
+
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: {
+        action: 'osmDetails',
+        name: 'Local Theatre',
+        latitude: 35.7,
+        longitude: -78.8,
+      },
+    });
+    const [requestUrl, requestOptions] = global.fetch.mock.calls[0];
+    const query = new URLSearchParams(requestOptions.body).get('data');
+
+    expect(result.status).toBe(200);
+    expect(result.body.place).toEqual({
+      type: 'way',
+      id: 12,
+      name: 'Local Theatre',
+      openingHours: 'Mo-Fr 10:00-22:00',
+      image: null,
+      wikimediaCommons: 'File:Local Theatre.jpg',
+    });
+    expect(requestUrl).toBe('https://overpass-api.de/api/interpreter');
+    expect(requestOptions.method).toBe('POST');
+    expect(query).toContain('around:120,35.7,-78.8');
+    expect(query).toContain('"^Local Theatre$"');
+  });
+
+  it('rejects invalid OpenStreetMap lookup input', async () => {
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: {
+        action: 'osmDetails',
+        name: ' ',
+        latitude: 35.7,
+        longitude: -78.8,
+      },
+    });
+
+    expect(result.status).toBe(400);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('requires server configuration and rejects unsupported methods', async () => {
     delete process.env.OPENTRIPMAP_API_KEY;
     const missingKey = await handlePlacesRequest({

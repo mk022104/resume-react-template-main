@@ -226,6 +226,20 @@ describe('Places', () => {
             wikipedia: 'https://en.wikipedia.org/wiki/Local_history',
             otm: 'https://opentripmap.com/en/card/N123',
           }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            place: {
+              type: 'way',
+              id: 123,
+              name: 'City History Museum',
+              openingHours: 'Tu-Su 10:00-17:00',
+              image: null,
+              wikimediaCommons: 'File:City History Museum.jpg',
+            },
+          }),
       });
 
     render(<Places />);
@@ -237,11 +251,62 @@ describe('Places', () => {
     expect(
       await screen.findByText('A museum about local history.')
     ).toBeInTheDocument();
+    expect(await screen.findByText('Tu-Su 10:00-17:00')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('img', {
+        name: 'Preview of City History Museum',
+      })
+    ).toHaveAttribute(
+      'src',
+      'https://commons.wikimedia.org/wiki/Special:FilePath/City%20History%20Museum.jpg?width=640'
+    );
+    expect(
+      screen.getByRole('link', { name: 'Wikimedia Commons' })
+    ).toHaveAttribute(
+      'href',
+      'https://commons.wikimedia.org/wiki/File:City%20History%20Museum.jpg'
+    );
     expect(screen.getByRole('link', { name: /Read on Wikipedia/ })).toHaveAttribute(
       'href',
       'https://en.wikipedia.org/wiki/Local_history'
     );
     expect(global.fetch.mock.calls[1][1].body).toContain('"action":"details"');
+    expect(global.fetch.mock.calls[2][1].body).toContain('"action":"osmDetails"');
+  });
+
+  it('keeps place descriptions visible when OpenStreetMap data is unavailable', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(nearbyResults),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            wikipedia_extracts: { text: 'A museum about local history.' },
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        json: () => Promise.resolve({ error: 'Overpass is temporarily unavailable.' }),
+      });
+
+    render(<Places />);
+    await screen.findByText('City History Museum');
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Details & description' })[0]
+    );
+
+    expect(
+      await screen.findByText('A museum about local history.')
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Overpass is temporarily unavailable.')
+    ).toHaveAttribute('role', 'status');
   });
 
   it('loads a card thumbnail on approach and reuses details when opened', async () => {
@@ -259,6 +324,18 @@ describe('Places', () => {
           Promise.resolve({
             preview: { source: 'https://images.example.com/city-museum.jpg' },
             wikipedia_extracts: { text: 'A museum about local history.' },
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            place: {
+              type: 'way',
+              id: 123,
+              name: 'City History Museum',
+              openingHours: 'Tu-Su 10:00-17:00',
+            },
           }),
       });
 
@@ -287,7 +364,7 @@ describe('Places', () => {
     expect(
       await screen.findByText('A museum about local history.')
     ).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(global.fetch).toHaveBeenCalledTimes(3);
   });
 
   it('explains when the Places endpoint returns the app HTML instead of JSON', async () => {

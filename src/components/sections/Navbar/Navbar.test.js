@@ -16,6 +16,7 @@ test('renders Navbar component with navigation links', () => {
   expect(screen.getByText('Info')).toBeInTheDocument();
   expect(screen.getByText('Weather')).toBeInTheDocument();
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
+  expect(screen.getByText('Flight details')).toBeInTheDocument();
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
 });
 
@@ -160,6 +161,17 @@ test('updates page title and description for the weather route', () => {
     'content',
     'Live local conditions and a four-day forecast based on your browser location.'
   );
+});
+
+test('renders the flight details route and metadata', () => {
+  render(
+    <MemoryRouter initialEntries={['/flight-details']}>
+      <Navbar />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByRole('heading', { name: 'Find your next flight' })).toBeInTheDocument();
+  expect(document.title).toBe('Flight details | Madhukar Ganga');
 });
 
 test('shows a not-found page for unknown routes', () => {

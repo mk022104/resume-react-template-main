@@ -15,6 +15,7 @@ import Qualification from '../../pages/Qualification/Qualification.jsx';
 import Group from '../../pages/Group/Group.js';
 import Weather from '../../pages/Weather/Weather';
 import Places from '../../pages/Places/Places';
+import FlightDetails from '../../pages/FlightDetails/FlightDetails';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -141,9 +142,9 @@ const Navbar = () => {
         </div>
         <ul
           id="primary-navigation"
-          className={`mt-2 flex-col items-stretch md:mt-0 md:flex md:flex-row md:items-center ${
+          className={`primary-nav-list mt-2 flex-col items-stretch md:mt-0 md:flex md:flex-row md:items-center ${
             isMenuOpen ? 'flex' : 'hidden'
-          } md:flex-nowrap md:overflow-x-auto md:overscroll-x-contain`}
+          } md:flex-nowrap md:overflow-x-auto md:overscroll-x-contain xl:overflow-visible`}
         >
           {navigation.map((item) => (
             <LinkItem
@@ -174,6 +175,7 @@ const Navbar = () => {
           <Route exact path="/group" component={Group} />
           <Route exact path="/weather" component={Weather} />
           <Route exact path="/places" component={Places} />
+          <Route exact path="/flight-details" component={FlightDetails} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>
@@ -210,12 +212,12 @@ const LinkItem = ({ item, onSelect }) => {
   const { title, to } = item;
 
   return (
-    <li className="mx-1 my-1 md:flex-shrink-0">
+    <li className="mx-0 my-1 md:flex-shrink-0">
       <NavLink
         exact
         to={to}
         activeClassName="primary-nav-link--active"
-        className="primary-nav-link block whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-800"
+        className="primary-nav-link block whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-800"
         onClick={() => {
           onSelect();
           window.gtag?.('event', 'nav_click', {
