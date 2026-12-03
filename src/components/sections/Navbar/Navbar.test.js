@@ -17,6 +17,7 @@ test('renders Navbar component with navigation links', () => {
   expect(screen.getByText('Weather')).toBeInTheDocument();
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
   expect(screen.getByText('Flight details')).toBeInTheDocument();
+  expect(screen.getByText('Hotels')).toBeInTheDocument();
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
 });
 
@@ -27,10 +28,7 @@ test('exposes an accessible mobile menu toggle', () => {
     </MemoryRouter>
   );
 
-  expect(screen.getByText('Navigation')).toHaveClass(
-    'primary-nav-label',
-    'text-white'
-  );
+  expect(screen.getByText('Navigation')).toHaveClass('primary-nav-label');
 
   const menuButton = screen.getByRole('button', {
     name: 'Open navigation menu',
@@ -172,6 +170,19 @@ test('renders the flight details route and metadata', () => {
 
   expect(screen.getByRole('heading', { name: 'Find your next flight' })).toBeInTheDocument();
   expect(document.title).toBe('Flight details | Madhukar Ganga');
+});
+
+test('renders the hotel search route and metadata', () => {
+  render(
+    <MemoryRouter initialEntries={['/hotels']}>
+      <Navbar />
+    </MemoryRouter>
+  );
+
+  expect(
+    screen.getByRole('heading', { name: 'Find your next hotel' })
+  ).toBeInTheDocument();
+  expect(document.title).toBe('Hotel search | Madhukar Ganga');
 });
 
 test('shows a not-found page for unknown routes', () => {

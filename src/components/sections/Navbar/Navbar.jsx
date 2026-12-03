@@ -17,6 +17,7 @@ import Weather from '../../pages/Weather/Weather';
 import Places from '../../pages/Places/Places';
 import FlightDetails from '../../pages/FlightDetails/FlightDetails';
 import Rentals from '../../pages/Rentals/Rentals';
+import Hotels from '../../pages/Hotels/Hotels';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -99,8 +100,15 @@ const Navbar = () => {
     setIsMenuOpen(false);
     setIsScrolled(false);
     const mainContent = document.getElementById('main-content');
-    if (typeof mainContent?.scrollIntoView === 'function') {
-      mainContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (mainContent && typeof mainContent.scrollIntoView === 'function') {
+      const reduceMotion = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      mainContent.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+      mainContent.focus({ preventScroll: true });
     }
   }, [pathname]);
 
@@ -120,19 +128,19 @@ const Navbar = () => {
     <>
       <nav
         aria-label="Primary navigation"
-        className={`z-30 mb-5 mt-5 rounded-2xl border border-slate-200/80 bg-white/95 px-3 py-2 shadow-lg shadow-slate-900/5 backdrop-blur md:sticky md:top-4 ${
+        className={`primary-nav ${
           isScrolled ? 'primary-nav--scrolled' : ''
         }`}
         onKeyDown={closeMenuOnEscape}
       >
-        <div className="flex items-center justify-between md:hidden">
-          <span className="primary-nav-label rounded-lg bg-indigo-800 px-3 py-2 text-sm font-semibold text-white">
+        <div className="primary-nav-mobile-header">
+          <span className="primary-nav-label text-white">
             Navigation
           </span>
           <button
             ref={menuButtonRef}
             type="button"
-            className="primary-nav-toggle rounded-lg px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50"
+            className="primary-nav-toggle"
             aria-controls="primary-navigation"
             aria-expanded={isMenuOpen}
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -143,9 +151,9 @@ const Navbar = () => {
         </div>
         <ul
           id="primary-navigation"
-          className={`primary-nav-list mt-2 flex-col items-stretch md:mt-0 md:flex md:flex-row md:items-center ${
-            isMenuOpen ? 'flex' : 'hidden'
-          } md:flex-nowrap md:overflow-x-auto md:overscroll-x-contain xl:overflow-visible`}
+          className={`primary-nav-list ${
+            isMenuOpen ? 'primary-nav-list--open' : ''
+          }`}
         >
           {navigation.map((item) => (
             <LinkItem
@@ -162,7 +170,7 @@ const Navbar = () => {
       <div
         id="main-content"
         tabIndex="-1"
-        className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-900/5"
+        className="main-content overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-900/5"
       >
         <Switch>
           <Route exact path="/">
@@ -178,6 +186,7 @@ const Navbar = () => {
           <Route exact path="/places" component={Places} />
           <Route exact path="/flight-details" component={FlightDetails} />
           <Route exact path="/rentals" component={Rentals} />
+          <Route exact path="/hotels" component={Hotels} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>
@@ -219,7 +228,7 @@ const LinkItem = ({ item, onSelect }) => {
         exact
         to={to}
         activeClassName="primary-nav-link--active"
-        className="primary-nav-link block whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-800"
+        className="primary-nav-link"
         onClick={() => {
           onSelect();
           window.gtag?.('event', 'nav_click', {

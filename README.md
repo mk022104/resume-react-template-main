@@ -43,6 +43,22 @@ npm run test:e2e
 The browser suite verifies that the toggle changes the document theme and that
 reloading the page restores automatic theme selection.
 
+## Pilot hotel search
+
+The **Hotels** navigation tab searches worldwide inventory through the Pilot
+Hotel Search MCP endpoint using the MCP Streamable HTTP protocol. The search
+supports city, country, area/address, dates, guests, rooms, and currency. Hotel
+cards link to Pilot for booking; opening a card requests its details, amenities,
+photos, and room offers, including available meal-plan and cancellation details.
+Use **Load more hotels** to request the next page when Pilot returns a
+`next_offset`.
+
+The browser can call the endpoint directly: its CORS preflight and MCP
+initialization responses were verified using local and external browser-origin
+headers. No API key, paid API, or application server proxy is configured for
+this integration. Results, prices, room availability, and booking URLs come
+from live Pilot MCP responses.
+
 ## Optional traffic analytics
 
 This project supports privacy-focused, cookieless traffic analytics with Plausible. It tracks page views and basic traffic sources; it does not identify individual visitors. Analytics are disabled unless a site domain is configured, and the script only loads in production builds by default.
@@ -93,7 +109,7 @@ location.reload();
 
 Automatic initial page views are disabled in the GA4 configuration to avoid duplicate hits. Client-side route changes are tracked separately as `page_view` events through the React Router integration.
 
-Tracked page paths include `/`, `/about`, `/services`, `/portfolio`, `/contact`, `/Qualification`, and `/Group`. Route titles are also attached for GA4 reports.
+Tracked page paths include `/`, `/about`, `/services`, `/portfolio`, `/contact`, `/Qualification`, `/Group`, and `/hotels`. Route titles are also attached for GA4 reports.
 
 ### Custom events
 

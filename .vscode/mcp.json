@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "pilot-hotels": {
+      "type": "http",
+      "url": "https://mcp.pilotplans.com/mcp"
+    }
+  }
+}

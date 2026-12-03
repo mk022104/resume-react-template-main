@@ -46,6 +46,10 @@ test.describe('Portfolio application', () => {
     await page.getByRole('link', { name: 'Info', exact: true }).click();
     await expect(page).toHaveURL(/\/group$/);
     await expect(page.getByText('984-377-1236', { exact: true }).first()).toBeVisible();
+
+    await page.getByRole('link', { name: 'Hotels', exact: true }).click();
+    await expect(page).toHaveURL(/\/hotels$/);
+    await expect(page.getByRole('heading', { name: 'Find your next hotel' })).toBeVisible();
   });
 
   test('keeps nearby-place controls within narrow mobile layouts', async ({

@@ -55,6 +55,7 @@ export const portfolioData = {
     { title: 'Places to Visit', to: '/places' },
     { title: 'Flight details', to: '/flight-details' },
     { title: 'Rentals', to: '/rentals' },
+    { title: 'Hotels', to: '/hotels' },
   ],
   routeMetadata: {
     '/about': {
@@ -105,6 +106,11 @@ export const portfolioData = {
       title: 'Rentals near you | Madhukar Ganga',
       description:
         'Find nearby apartments, condos, and other rental listings using your location.',
+    },
+    '/hotels': {
+      title: 'Hotel search | Madhukar Ganga',
+      description:
+        'Search worldwide hotels, compare room offers, and check availability through Pilot.',
     },
   },
   about: {
