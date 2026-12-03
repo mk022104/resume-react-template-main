@@ -179,30 +179,26 @@ test.describe('Portfolio application', () => {
     await expect(page.getByText(/Please enter a phone number with a valid length/)).toBeVisible();
   });
 
-  test('switches between light and dark themes and persists the choice', async ({
+  test('switches themes manually and restores automatic selection on reload', async ({
     page,
   }) => {
     await openPortfolio(page);
 
-    await page.evaluate(() => {
-      localStorage.setItem('portfolio_theme', 'dark');
-      localStorage.setItem('portfolio_theme_override_at', String(Date.now()));
-    });
+    const automaticTheme = await page
+      .locator('html')
+      .getAttribute('data-theme');
+    const manualTheme = automaticTheme === 'dark' ? 'light' : 'dark';
+
+    await page
+      .getByRole('button', { name: `Switch to ${manualTheme} theme` })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', manualTheme);
     await page.reload();
     await openPortfolio(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('portfolio_theme')))
-      .toBe('dark');
-
-    await page.getByRole('button', { name: 'Switch to light theme' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('portfolio_theme')))
-      .toBe('light');
-
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-theme',
+      automaticTheme
+    );
   });
 
   test('opens and uses the portfolio chatbot', async ({ page }) => {

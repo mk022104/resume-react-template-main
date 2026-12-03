@@ -11,20 +11,25 @@ sunrise and sunset:
 - Coordinates are cached in `portfolio_theme_location`.
 - Sunrise and sunset are calculated locally in the browser.
 - If location permission or coordinates are unavailable, it falls back to 7 AM–7 PM.
-- The active theme is stored in `portfolio_theme`.
+- The active theme is recorded in `portfolio_theme`; this is a display/storage
+  value, not a permanent manual override.
 
 The application checks solar conditions every minute while open.
 
 A theme toggle in the top-right corner allows a manual override until the next
-sunrise/sunset period changes while the page is open. Reloading returns to
-automatic theme selection.
+day/night period change while the page remains open. Reloading or opening the
+page again returns to automatic theme selection based on the current time and
+location.
 
 ```js
 localStorage.removeItem('portfolio_theme');
+localStorage.removeItem('portfolio_theme_location');
 location.reload();
 ```
 
-Removing the stored override returns the theme to automatic time-based selection.
+Removing `portfolio_theme` alone returns the theme to automatic selection.
+Removing `portfolio_theme_location` also clears the cached coordinates and asks
+the browser for location again on the next visit.
 
 ### Testing the theme
 
@@ -36,7 +41,7 @@ npm run test:e2e
 ```
 
 The browser suite verifies that the toggle changes the document theme and that
-the selected theme persists after a page reload.
+reloading the page restores automatic theme selection.
 
 ## Optional traffic analytics
 
