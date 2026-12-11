@@ -509,29 +509,35 @@ const Restaurants = () => {
         </div>
       ) : null}
 
-      {status === 'ready' && filteredRestaurants.length === 0 ? (
+      {status === 'ready' && restaurants.length === 0 && !pagination.hasMore ? (
         <div className="restaurants-message"><p>No restaurants were found in this category. Try another category or a wider radius.</p></div>
       ) : null}
 
-      {filteredRestaurants.length > 0 ? (
+      {restaurants.length > 0 || pagination.hasMore ? (
         <div className="restaurants-results" aria-live="polite">
           <div className="restaurants-results-heading">
             <h2>Restaurants near you</h2>
             <span>{filteredRestaurants.length} found within {radiusMiles} miles</span>
           </div>
-          <div className="restaurants-grid">
-            {filteredRestaurants.map((restaurant) => (
-              <RestaurantCard
-                key={restaurant.id}
-                restaurant={restaurant}
-                origin={coordinates}
-                route={routesByRestaurantId[restaurant.id]}
-                routeError={routeErrorsByRestaurantId[restaurant.id]}
-                isLoadingRoute={loadingRouteId === restaurant.id}
-                onRouteRequest={handleRouteRequest}
-              />
-            ))}
-          </div>
+          {filteredRestaurants.length > 0 ? (
+            <div className="restaurants-grid">
+              {filteredRestaurants.map((restaurant) => (
+                <RestaurantCard
+                  key={restaurant.id}
+                  restaurant={restaurant}
+                  origin={coordinates}
+                  route={routesByRestaurantId[restaurant.id]}
+                  routeError={routeErrorsByRestaurantId[restaurant.id]}
+                  isLoadingRoute={loadingRouteId === restaurant.id}
+                  onRouteRequest={handleRouteRequest}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="restaurants-message">
+              <p>No matches in the loaded results. Load more to search farther through nearby restaurants.</p>
+            </div>
+          )}
           {pagination.hasMore ? (
             <button
               type="button"
