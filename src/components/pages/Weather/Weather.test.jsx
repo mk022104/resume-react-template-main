@@ -111,7 +111,7 @@ describe('Weather', () => {
       expect.stringContaining('latitude=35.7'),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
-    expect(global.fetch.mock.calls[0][0]).toContain('forecast_days=4');
+    expect(global.fetch.mock.calls[0][0]).toContain('forecast_days=7');
     expect(global.fetch.mock.calls[0][0]).toContain(
       'hourly=temperature_2m%2Cprecipitation_probability%2Cweather_code%2Cwind_speed_10m'
     );

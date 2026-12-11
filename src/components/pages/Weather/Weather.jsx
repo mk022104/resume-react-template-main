@@ -99,6 +99,9 @@ const formatHour = (time) =>
     timeZone: 'UTC',
   }).format(new Date(`${time}Z`));
 
+const formatWeatherTime = (time) =>
+  typeof time === 'string' && time.includes('T') ? formatHour(time) : 'Unavailable';
+
 const formatTemperature = (temperature, unit) =>
   Math.round(unit === 'celsius' ? ((temperature - 32) * 5) / 9 : temperature);
 
@@ -111,7 +114,8 @@ const isCompleteForecast = (data) => {
         Number.isFinite(data.current[field])
       ) &&
       Array.isArray(dailyTimes) &&
-      dailyTimes.length === 4 &&
+      dailyTimes.length >= 4 &&
+      dailyTimes.length <= 16 &&
       DAILY_FORECAST_FIELDS.every(
         (field) =>
           Array.isArray(data.daily[field]) &&
@@ -330,16 +334,16 @@ const Weather = () => {
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
       current:
-        'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,uv_index',
+        'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,uv_index,visibility,pressure_msl',
       hourly:
         'temperature_2m,precipitation_probability,weather_code,wind_speed_10m',
       daily:
-        'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+        'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset',
       temperature_unit: 'fahrenheit',
       wind_speed_unit: 'mph',
       precipitation_unit: 'inch',
       timezone: 'auto',
-      forecast_days: '4',
+      forecast_days: '7',
     });
 
     fetchWeatherForecast(
@@ -416,6 +420,11 @@ const Weather = () => {
         return hours;
       }, [])
     : [];
+  const currentDayIndex = weather?.daily.time.indexOf(currentDate) ?? -1;
+  const sunrise =
+    currentDayIndex >= 0 ? weather.daily.sunrise?.[currentDayIndex] : null;
+  const sunset =
+    currentDayIndex >= 0 ? weather.daily.sunset?.[currentDayIndex] : null;
 
   return (
     <section className="weather-page" aria-labelledby="weather-title">
@@ -424,7 +433,7 @@ const Weather = () => {
           <p className="weather-eyebrow">YOUR LOCAL FORECAST</p>
           <h1 id="weather-title">Weather, right where you are.</h1>
           <p className="weather-subtitle">
-            A live look at today and the next three days.
+            A live look at today and the next six days.
           </p>
         </div>
         <button
@@ -505,6 +514,10 @@ const Weather = () => {
                 Updated{' '}
                 {formatUpdatedAt(lastUpdated)}
               </p>
+              <div className="weather-sun-times" aria-label="Sunrise and sunset">
+                <span>☼ Sunrise {formatWeatherTime(sunrise)}</span>
+                <span>◐ Sunset {formatWeatherTime(sunset)}</span>
+              </div>
             </div>
             <div className="weather-highlights" aria-label="Current conditions">
               <WeatherMetric
@@ -518,8 +531,28 @@ const Weather = () => {
                 icon="↗"
               />
               <WeatherMetric
-                label="Rain"
+                label="Precipitation"
                 value={`${weather.current.precipitation.toFixed(2)} in`}
+                icon="⌁"
+              />
+              <WeatherMetric
+                label="Visibility"
+                value={
+                  Number.isFinite(weather.current.visibility)
+                    ? `${(weather.current.visibility / 1609.344).toFixed(1)} mi`
+                    : 'Unavailable'
+                }
+                detail="Current viewing distance"
+                icon="◉"
+              />
+              <WeatherMetric
+                label="Pressure"
+                value={
+                  Number.isFinite(weather.current.pressure_msl)
+                    ? `${Math.round(weather.current.pressure_msl)} hPa`
+                    : 'Unavailable'
+                }
+                detail="Mean sea-level pressure"
                 icon="⌁"
               />
               <WeatherMetric
@@ -573,7 +606,9 @@ const Weather = () => {
             <div className="weather-forecast-heading">
               <div>
                 <p className="weather-eyebrow">COMING UP</p>
-                <h2 id="forecast-title">4-day forecast</h2>
+                <h2 id="forecast-title">
+                  {weather.daily.time.length}-day forecast
+                </h2>
               </div>
               <div
                 className="weather-unit-control"
@@ -642,6 +677,9 @@ const Weather = () => {
                     <p className="weather-day-rain">
                       <span aria-hidden="true">↗</span>{' '}
                       {weather.daily.precipitation_probability_max[index]}% rain
+                      {Number.isFinite(weather.daily.precipitation_sum?.[index])
+                        ? ` · ${weather.daily.precipitation_sum[index].toFixed(2)} in`
+                        : ''}
                     </p>
                   </button>
                 );

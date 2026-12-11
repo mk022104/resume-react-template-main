@@ -167,11 +167,20 @@
   font-size: 0.75rem;
 }
 
+.weather-sun-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  margin-top: 0.75rem;
+  color: #e0e7ff;
+  font-size: 0.72rem;
+}
+
 .weather-highlights {
   position: relative;
   z-index: 1;
   display: grid;
-  width: min(42%, 15rem);
+  width: min(48%, 20rem);
   align-content: center;
   gap: 0.55rem;
 }
@@ -286,7 +295,7 @@
 
 .weather-days {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0.75rem;
 }
 
