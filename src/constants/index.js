@@ -9,6 +9,7 @@ export const ANALYTICS_ROUTE_TITLES = {
   '/contact': 'Contact',
   '/group': 'Info',
   '/weather': 'Weather',
+  '/restaurants': 'Restaurants',
 };
 
 export const CHAT_WELCOME_MESSAGE =

@@ -36,9 +36,10 @@ const storeLocation = (location) => {
   }
 };
 
-export const getBrowserLocation = (options) => {
+export const getBrowserLocation = (options = {}) => {
+  const { forceRefresh = false, ...geolocationOptions } = options;
   const storedLocation = getStoredLocation();
-  if (storedLocation) return Promise.resolve(storedLocation);
+  if (storedLocation && !forceRefresh) return Promise.resolve(storedLocation);
 
   if (!navigator.geolocation) {
     return Promise.reject(new Error('Browser location is unavailable.'));
@@ -60,7 +61,7 @@ export const getBrowserLocation = (options) => {
           resolve(location);
         },
         reject,
-        options
+        geolocationOptions
       );
     }).then(
       (location) => {

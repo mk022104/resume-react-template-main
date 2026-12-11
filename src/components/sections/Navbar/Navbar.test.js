@@ -18,6 +18,7 @@ test('renders Navbar component with navigation links', () => {
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
   expect(screen.getByText('Flight details')).toBeInTheDocument();
   expect(screen.getByText('Hotels')).toBeInTheDocument();
+  expect(screen.getByText('Restaurants')).toBeInTheDocument();
   expect(screen.getByText('Places to Visit')).toBeInTheDocument();
 });
 

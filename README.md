@@ -59,6 +59,24 @@ headers. No API key, paid API, or application server proxy is configured for
 this integration. Results, prices, room availability, and booking URLs come
 from live Pilot MCP responses.
 
+## Google Places restaurant search
+
+The **Restaurants** navigation tab uses Google Places API (New) to find nearby
+restaurants and show ratings, price levels, opening status, and map links. The
+browser requests fresh latitude/longitude permission, then the server sends
+those coordinates to Google. Enable Places API (New) and Geocoding API in
+Google Cloud, then configure `GOOGLE_PLACES_API_KEY` as a server-side
+environment variable in Netlify or your local Netlify environment. Keep this
+key server-side; do not use the `REACT_APP_` prefix.
+
+Restaurant cards also include **Get directions**, which uses TomTom Routing API
+from the browser’s detected coordinates to the restaurant destination. Configure
+`TOMTOM_API_KEY` server-side and keep it out of client environment variables.
+
+Run the app with `npm start` (Netlify Dev) so `/api/restaurants` reaches the
+server function. `npm run start:app` serves only the React client and cannot
+reach the server-side Google Places proxy.
+
 ## Optional traffic analytics
 
 This project supports privacy-focused, cookieless traffic analytics with Plausible. It tracks page views and basic traffic sources; it does not identify individual visitors. Analytics are disabled unless a site domain is configured, and the script only loads in production builds by default.

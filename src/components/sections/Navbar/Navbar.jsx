@@ -18,6 +18,7 @@ import Places from '../../pages/Places/Places';
 import FlightDetails from '../../pages/FlightDetails/FlightDetails';
 import Rentals from '../../pages/Rentals/Rentals';
 import Hotels from '../../pages/Hotels/Hotels';
+import Restaurants from '../../pages/Restaurants/Restaurants';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -187,6 +188,7 @@ const Navbar = () => {
           <Route exact path="/flight-details" component={FlightDetails} />
           <Route exact path="/rentals" component={Rentals} />
           <Route exact path="/hotels" component={Hotels} />
+          <Route exact path="/restaurants" component={Restaurants} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>

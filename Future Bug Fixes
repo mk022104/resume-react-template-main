@@ -1,0 +1,37 @@
+1. Menu responsiveness for mobile.
+2. Resturant menu feature. : Google Places API – restaurant information
+3. Notification Feature:
+Firebase Cloud Messaging (FCM)
+My first recommendation
+- Free push notifications.
+- React web application support.
+- Browser notifications, even when the website is not open.
+- Supports Chrome, Firefox and other supported browsers.
+- No per-notification charge.
+- Requires Firebase configuration and a service worker.
+- Default downstream quota: 600,000 messages per minute per project. 
+  Firebase+1
+Official documentation: Firebase Cloud Messaging
+
+4. SMS Feature.:
+https://lp.sent.dm/product/sms
+https://docs.sent.dm/reference/api/rate-limits
+
+
+
+
+
+Hotel API:
+
+
+StayingAPI documentation:
+- Hotel search across multiple travel sources
+- Availability and pricing
+- Listing details and photos
+- Reviews
+- Native MCP support
+- REST API for React applications
+Limitation: Free tier is advertised, but unlimited daily and monthly usage is not established. Check the credit allowance before building around it. 
+GitHub
+
+

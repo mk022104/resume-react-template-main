@@ -56,6 +56,7 @@ export const portfolioData = {
     { title: 'Flight details', to: '/flight-details' },
     { title: 'Rentals', to: '/rentals' },
     { title: 'Hotels', to: '/hotels' },
+    { title: 'Restaurants', to: '/restaurants' },
   ],
   routeMetadata: {
     '/about': {
@@ -111,6 +112,11 @@ export const portfolioData = {
       title: 'Hotel search | Madhukar Ganga',
       description:
         'Search worldwide hotels, compare room offers, and check availability through Pilot.',
+    },
+    '/restaurants': {
+      title: 'Restaurants near you | Madhukar Ganga',
+      description:
+        'Discover nearby restaurants with ratings, price levels, opening status, and Google Maps directions.',
     },
   },
   about: {

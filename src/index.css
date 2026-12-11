@@ -152,6 +152,58 @@ body,
   overflow-x: clip;
 }
 
+@media (max-width: 767px) {
+  html {
+    scroll-padding-top: 1rem;
+  }
+
+  .app-shell {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .theme-toggle {
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: 0.75rem;
+  }
+
+  .sidebar-card {
+    margin-bottom: 1rem;
+    border-radius: 1rem;
+  }
+
+  .sidebar-profile {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .sidebar-about {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .main-content {
+    border-radius: 1rem;
+  }
+
+  .site-footer {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .chat-fab {
+    right: 0.75rem;
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+
+  .chat-panel {
+    right: 0.75rem;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    width: calc(100vw - 1.5rem);
+    height: min(32rem, calc(100dvh - 6rem));
+    max-height: calc(100dvh - 6rem);
+    border-radius: 1rem;
+  }
+}
+
 .skip-link {
   position: absolute;
   top: 0.75rem;
