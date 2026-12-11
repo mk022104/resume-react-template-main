@@ -12,6 +12,7 @@ const FOOD_CATEGORIES = [
   { id: 'mexican', label: 'Mexican', terms: ['mexican', 'taco'] },
   { id: 'chinese', label: 'Chinese', terms: ['chinese'] },
   { id: 'italian', label: 'Italian', terms: ['italian'] },
+  { id: 'ice-cream', label: 'Ice cream', terms: ['ice cream', 'ice_cream', 'gelato', 'dessert'] },
   { id: 'cafe', label: 'Café', terms: ['cafe', 'coffee'] },
   { id: 'fast-food', label: 'Fast food', terms: ['fast food', 'fast_food'] },
 ];
