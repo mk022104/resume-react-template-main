@@ -44,11 +44,10 @@
 
 .restaurant-category-filter {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 1.25rem;
-  overflow-x: auto;
   padding: 0.15rem 0.1rem 0.4rem;
-  scrollbar-width: thin;
 }
 
 .restaurant-category-button {
@@ -200,6 +199,13 @@
   .restaurants-heading { align-items: stretch; flex-direction: column; }
   .restaurants-radius-control { width: 100%; }
   .restaurants-radius-control select { width: 100%; }
+  .restaurant-category-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .restaurant-category-button {
+    width: 100%;
+  }
 }
 
 @media (max-width: 420px) {
