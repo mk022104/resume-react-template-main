@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { getBrowserLocation } from '../../common/browserLocation';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getBrowserLocation, getStoredLocation } from '../../common/browserLocation';
 import './Restaurants.css';
 
 const DEFAULT_RADIUS_MILES = 5;
@@ -51,6 +51,29 @@ const requestRestaurantRoute = async (origin, destination) => {
   return data;
 };
 
+const requestAddressLocation = async (query) => {
+  const response = await fetch('/api/restaurants', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'geocode', query }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Address could not be found.');
+  const location = data?.location || data?.result?.location || data?.position || data;
+  if (
+    !location ||
+    !Number.isFinite(Number(location.latitude ?? location.lat)) ||
+    !Number.isFinite(Number(location.longitude ?? location.lon ?? location.lng))
+  ) {
+    throw new Error('The address service returned no usable coordinates.');
+  }
+  return {
+    address: location.address || data?.address || query,
+    latitude: Number(location.latitude ?? location.lat),
+    longitude: Number(location.longitude ?? location.lon ?? location.lng),
+  };
+};
+
 const getLocationError = (error) => {
   if (error.code === 1) {
     return 'Location access is blocked. Allow location access or enter coordinates below.';
@@ -95,8 +118,11 @@ const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute,
         ) : null}
       </div>
       <div className="restaurant-card-meta">
+        {Number.isFinite(restaurant.distanceMeters) ? (
+          <span>{formatDistance(restaurant.distanceMeters)} away</span>
+        ) : null}
         <span aria-label={`Rating ${formatRating(restaurant.rating, restaurant.userRatingCount)}`}>
-          ★ {formatRating(restaurant.rating, restaurant.userRatingCount)}
+          {restaurant.rating ? `★ ${formatRating(restaurant.rating, restaurant.userRatingCount)}` : 'Restaurant'}
         </span>
         {restaurant.openNow !== null ? (
           <span className={restaurant.openNow ? 'restaurant-open' : 'restaurant-closed'}>
@@ -104,6 +130,13 @@ const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute,
           </span>
         ) : null}
       </div>
+      {restaurant.types?.length || restaurant.brands?.length ? (
+        <div className="restaurant-tags">
+          {[...(restaurant.brands || []), ...(restaurant.types || [])].slice(0, 3).map((tag) => (
+            <span key={tag}>{tag.replace(/_/g, ' ')}</span>
+          ))}
+        </div>
+      ) : null}
       <div className="restaurant-card-actions">
         <button
           type="button"
@@ -131,6 +164,16 @@ const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute,
         </p>
       ) : null}
       {routeError ? <p className="restaurant-route-error" role="alert">{routeError}</p> : null}
+      {restaurant.hours?.length ? (
+        <details className="restaurant-hours">
+          <summary>Opening hours</summary>
+          <ul>
+            {restaurant.hours.map((hours) => (
+              <li key={`${restaurant.id}-${hours.date}`}>{hours.date}: {hours.start}–{hours.end}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   </article>
 );
@@ -141,12 +184,13 @@ const Restaurants = () => {
   const [restaurants, setRestaurants] = useState([]);
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
   const [errorMessage, setErrorMessage] = useState('');
-  const [manualLatitude, setManualLatitude] = useState('');
-  const [manualLongitude, setManualLongitude] = useState('');
   const [manualError, setManualError] = useState('');
+  const [addressQuery, setAddressQuery] = useState('');
+  const [locationSource, setLocationSource] = useState('browser');
   const [routesByRestaurantId, setRoutesByRestaurantId] = useState({});
   const [routeErrorsByRestaurantId, setRouteErrorsByRestaurantId] = useState({});
   const [loadingRouteId, setLoadingRouteId] = useState(null);
+  const radiusMilesRef = useRef(DEFAULT_RADIUS_MILES);
 
   const searchRestaurants = useCallback(async (nextCoordinates, nextRadius = DEFAULT_RADIUS_MILES) => {
     setCoordinates(nextCoordinates);
@@ -154,8 +198,8 @@ const Restaurants = () => {
     setErrorMessage('');
     try {
       const results = await requestRestaurants(nextCoordinates, nextRadius);
-      setRestaurants(results.restaurants);
-      setCoordinates(results.location || nextCoordinates);
+      setRestaurants(Array.isArray(results?.restaurants) ? results.restaurants : []);
+      setCoordinates(results?.location || nextCoordinates);
       setStatus('ready');
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -164,53 +208,59 @@ const Restaurants = () => {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    getBrowserLocation(LOCATION_OPTIONS)
-      .then((location) => {
-        if (active) searchRestaurants(location, DEFAULT_RADIUS_MILES);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setErrorMessage(
-          error.message === 'Browser location is unavailable.'
-            ? 'Location is not available in this browser.'
-            : getLocationError(error)
-        );
-        setStatus('error');
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
+  const loadBrowserLocation = useCallback(async () => {
+    setStatus('locating');
+    setErrorMessage('');
+    try {
+      const location = await getBrowserLocation(LOCATION_OPTIONS);
+      setLocationSource('browser');
+      await searchRestaurants(location, radiusMilesRef.current);
+    } catch (error) {
+      const savedLocation = getStoredLocation();
+      if (savedLocation) {
+        setLocationSource('saved');
+        setErrorMessage('Browser location was unavailable. Using your saved location.');
+        await searchRestaurants(savedLocation, radiusMilesRef.current);
+        return;
+      }
+      setErrorMessage(
+        error.message === 'Browser location is unavailable.'
+          ? 'Location is not available in this browser.'
+          : getLocationError(error)
+      );
+      setStatus('needs-location');
+    }
   }, [searchRestaurants]);
+
+  useEffect(() => {
+    loadBrowserLocation();
+  }, [loadBrowserLocation]);
 
   const handleRadiusChange = (event) => {
     const nextRadius = Number(event.target.value);
+    radiusMilesRef.current = nextRadius;
     setRadiusMiles(nextRadius);
     if (coordinates) searchRestaurants(coordinates, nextRadius);
   };
 
-  const handleManualSearch = (event) => {
+  const handleAddressSearch = async (event) => {
     event.preventDefault();
-    const latitude = Number(manualLatitude);
-    const longitude = Number(manualLongitude);
-    if (
-      !manualLatitude.trim() ||
-      !manualLongitude.trim() ||
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      longitude < -180 ||
-      longitude > 180
-    ) {
-      setManualError('Enter a latitude from -90 to 90 and longitude from -180 to 180.');
+    if (!addressQuery.trim()) {
+      setManualError('Enter a city, address, or ZIP code.');
       return;
     }
     setManualError('');
-    searchRestaurants({ latitude, longitude }, radiusMiles);
+    setStatus('locating');
+    try {
+      const location = await requestAddressLocation(addressQuery);
+      setLocationSource('address');
+      setAddressQuery(location.address || addressQuery);
+      await searchRestaurants(location, radiusMiles);
+    } catch (error) {
+      setManualError(error.message);
+      setErrorMessage('We could not find that address. Try a nearby city or ZIP code.');
+      setStatus('needs-location');
+    }
   };
 
   const handleRouteRequest = async (restaurant) => {
@@ -267,8 +317,9 @@ const Restaurants = () => {
       </p>
       {coordinates ? (
         <p className="restaurants-location" aria-live="polite">
-          Using your browser location: {coordinates.latitude.toFixed(5)},{' '}
-          {coordinates.longitude.toFixed(5)}
+          Using {locationSource === 'saved' ? 'saved' : locationSource} location:{' '}
+          {coordinates.address ? `${coordinates.address} · ` : ''}
+          {coordinates.latitude.toFixed(5)},{' '}{coordinates.longitude.toFixed(5)}
         </p>
       ) : null}
 
@@ -279,20 +330,25 @@ const Restaurants = () => {
         </div>
       ) : null}
 
-      {status === 'error' ? (
+      {status === 'error' || status === 'needs-location' ? (
         <div className="restaurants-error" role="alert">
           <h2>Restaurants are not available yet</h2>
           <p>{errorMessage}</p>
-          <button type="button" onClick={() => window.location.reload()}>Try again</button>
-          <form className="restaurants-manual-form" onSubmit={handleManualSearch}>
-            <h3>Search with coordinates</h3>
-            <div className="restaurants-manual-fields">
-              <label>Latitude<input type="number" inputMode="decimal" value={manualLatitude} onChange={(event) => setManualLatitude(event.target.value)} /></label>
-              <label>Longitude<input type="number" inputMode="decimal" value={manualLongitude} onChange={(event) => setManualLongitude(event.target.value)} /></label>
+          <button type="button" onClick={loadBrowserLocation}>Use browser location again</button>
+          <form className="restaurants-address-form" onSubmit={handleAddressSearch}>
+            <h3>Search by address</h3>
+            <div className="restaurants-address-fields">
+              <input
+                type="text"
+                value={addressQuery}
+                onChange={(event) => setAddressQuery(event.target.value)}
+                placeholder="City, address, or ZIP code"
+                aria-label="Search by address"
+              />
+              <button type="submit">Find restaurants</button>
             </div>
-            {manualError ? <p className="restaurants-form-error">{manualError}</p> : null}
-            <button type="submit">Search this area</button>
           </form>
+          {manualError ? <p className="restaurants-form-error">{manualError}</p> : null}
         </div>
       ) : null}
 

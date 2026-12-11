@@ -1,4 +1,5 @@
 const TOMTOM_SEARCH_URL = 'https://api.tomtom.com/search/2/nearbySearch';
+const TOMTOM_GEOCODE_URL = 'https://api.tomtom.com/search/2/geocode';
 const TOMTOM_REVERSE_GEOCODE_URL = 'https://api.tomtom.com/search/2/reverseGeocode';
 const MIN_RADIUS_MILES = 1;
 const MAX_RADIUS_MILES = 30;
@@ -16,16 +17,29 @@ const normalizePlace = (place) => ({
   address: place.address?.freeformAddress || '',
   latitude: place.position?.lat,
   longitude: place.position?.lon,
+  distanceMeters: Number.isFinite(place.dist) ? place.dist : null,
   rating: null,
   userRatingCount: 0,
   priceLevel: '',
   googleMapsUri: Number.isFinite(place.position?.lat) && Number.isFinite(place.position?.lon)
     ? `https://www.google.com/maps/search/?api=1&query=${place.position.lat},${place.position.lon}`
     : '',
-  websiteUri: place.websiteUri || '',
+  websiteUri: place.poi?.url
+    ? (/^https?:\/\//i.test(place.poi.url) ? place.poi.url : `https://${place.poi.url}`)
+    : '',
   phone: place.poi?.phone || '',
   openNow: null,
   types: Array.isArray(place.poi?.categories) ? place.poi.categories.slice(0, 4) : [],
+  brands: Array.isArray(place.poi?.brands)
+    ? place.poi.brands.map((brand) => brand?.name).filter(Boolean).slice(0, 3)
+    : [],
+  hours: Array.isArray(place.poi?.openingHours?.timeRanges)
+    ? place.poi.openingHours.timeRanges.slice(0, 7).map((range) => ({
+        date: range.startTime?.date || '',
+        start: `${String(range.startTime?.hour ?? '').padStart(2, '0')}:${String(range.startTime?.minute ?? 0).padStart(2, '0')}`,
+        end: `${String(range.endTime?.hour ?? '').padStart(2, '0')}:${String(range.endTime?.minute ?? 0).padStart(2, '0')}`,
+      }))
+    : [],
 });
 
 const getApproximateAddress = async (latitude, longitude, apiKey) => {
@@ -65,6 +79,46 @@ const handleRestaurantsRequest = async ({ method, body }) => {
     return jsonError(400, 'A request body is required.');
   }
 
+  if (body.action === 'geocode') {
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
+    if (!query || query.length > 200) {
+      return jsonError(400, 'Enter a valid address to search.');
+    }
+
+    try {
+      const url = new URL(`${TOMTOM_GEOCODE_URL}/${encodeURIComponent(query)}.json`);
+      url.searchParams.set('limit', '1');
+      url.searchParams.set('language', 'en-US');
+      url.searchParams.set('key', apiKey);
+      const response = await fetch(url);
+      const data = await response.json();
+      const result = Array.isArray(data)
+        ? data[0]
+        : data?.results?.[0] || data?.addresses?.[0] || data;
+      const position = result?.position || result?.location || {};
+      const latitude = Number(position.lat ?? position.latitude);
+      const longitude = Number(position.lon ?? position.lng ?? position.longitude);
+      if (!response.ok || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return jsonError(404, 'That address could not be found. Try adding a city or ZIP code.');
+      }
+      return {
+        status: 200,
+        body: {
+          location: {
+            latitude,
+            longitude,
+            address:
+              result.address?.freeformAddress ||
+              result.formattedAddress ||
+              query,
+          },
+        },
+      };
+    } catch (error) {
+      return jsonError(502, 'TomTom address search could not be reached. Please try again.');
+    }
+  }
+
   const { latitude, longitude } = body;
   const radiusMiles = body.radiusMiles ?? 5;
   if (
@@ -94,6 +148,8 @@ const handleRestaurantsRequest = async ({ method, body }) => {
     url.searchParams.set('categorySet', '7315');
     url.searchParams.set('limit', String(MAX_RESULTS));
     url.searchParams.set('language', 'en-US');
+    url.searchParams.set('openingHours', 'nextSevenDays');
+    url.searchParams.set('timezone', 'iana');
     url.searchParams.set('key', apiKey);
     response = await fetch(url);
   } catch (error) {
