@@ -59,13 +59,12 @@ headers. No API key, paid API, or application server proxy is configured for
 this integration. Results, prices, room availability, and booking URLs come
 from live Pilot MCP responses.
 
-## Google Places restaurant search
+## TomTom restaurant search
 
-The **Restaurants** navigation tab uses Google Places API (New) to find nearby
-restaurants and show ratings, price levels, opening status, and map links. The
+The **Restaurants** navigation tab uses TomTom Search API to find nearby
+restaurants and TomTom Reverse Geocoding to label the detected location. The
 browser requests fresh latitude/longitude permission, then the server sends
-those coordinates to Google. Enable Places API (New) and Geocoding API in
-Google Cloud, then configure `GOOGLE_PLACES_API_KEY` as a server-side
+those coordinates to TomTom. Configure `TOMTOM_API_KEY` as a server-side
 environment variable in Netlify or your local Netlify environment. Keep this
 key server-side; do not use the `REACT_APP_` prefix.
 
@@ -75,7 +74,7 @@ from the browser’s detected coordinates to the restaurant destination. Configu
 
 Run the app with `npm start` (Netlify Dev) so `/api/restaurants` reaches the
 server function. `npm run start:app` serves only the React client and cannot
-reach the server-side Google Places proxy.
+reach the server-side TomTom restaurant proxy.
 
 ## Optional traffic analytics
 

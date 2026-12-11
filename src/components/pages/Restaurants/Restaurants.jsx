@@ -263,7 +263,7 @@ const Restaurants = () => {
       </header>
 
       <p className="restaurants-attribution">
-        Restaurant details are provided by Google Maps. Results may vary by location and availability.
+        Restaurant details and location data are provided by TomTom. Results may vary by location and availability.
       </p>
       {coordinates ? (
         <p className="restaurants-location" aria-live="polite">
@@ -319,7 +319,7 @@ const Restaurants = () => {
               />
             ))}
           </div>
-          <p className="restaurants-google-attribution">Powered by Google Maps</p>
+          <p className="restaurants-provider-attribution">Powered by TomTom</p>
         </div>
       ) : null}
     </section>

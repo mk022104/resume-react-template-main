@@ -32,7 +32,7 @@
 .restaurants-subtitle,
 .restaurants-attribution,
 .restaurants-location,
-.restaurants-google-attribution {
+.restaurants-provider-attribution {
   color: var(--theme-muted);
   font-size: 0.86rem;
   line-height: 1.55;
@@ -141,7 +141,7 @@
 .restaurant-card-actions button:disabled { cursor: wait; opacity: 0.7; }
 .restaurant-route-summary { margin: 0.75rem 0 0; color: #4f46e5; font-size: 0.76rem; font-weight: 600; }
 .restaurant-route-error { margin: 0.75rem 0 0; color: #b91c1c; font-size: 0.76rem; }
-.restaurants-google-attribution { margin: 1rem 0 0; font-size: 0.7rem; text-align: right; }
+.restaurants-provider-attribution { margin: 1rem 0 0; font-size: 0.7rem; text-align: right; }
 
 @keyframes restaurants-spin { to { transform: rotate(360deg); } }
 

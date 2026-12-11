@@ -1,5 +1,5 @@
-const GOOGLE_PLACES_URL = 'https://places.googleapis.com/v1/places:searchNearby';
-const GOOGLE_GEOCODE_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
+const TOMTOM_SEARCH_URL = 'https://api.tomtom.com/search/2/nearbySearch';
+const TOMTOM_REVERSE_GEOCODE_URL = 'https://api.tomtom.com/search/2/reverseGeocode';
 const MIN_RADIUS_MILES = 1;
 const MAX_RADIUS_MILES = 30;
 const METERS_PER_MILE = 1609.344;
@@ -10,47 +10,33 @@ const jsonError = (status, error) => ({ status, body: { error } });
 const isValidCoordinate = (value, minimum, maximum) =>
   typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
 
-const getText = (value) => (typeof value?.text === 'string' ? value.text : '');
-
-const normalizePriceLevel = (value) => {
-  const levels = {
-    PRICE_LEVEL_FREE: '$',
-    PRICE_LEVEL_INEXPENSIVE: '$',
-    PRICE_LEVEL_MODERATE: '$$',
-    PRICE_LEVEL_EXPENSIVE: '$$$',
-    PRICE_LEVEL_VERY_EXPENSIVE: '$$$$',
-  };
-  return levels[value] || '';
-};
-
 const normalizePlace = (place) => ({
   id: place.id,
-  name: getText(place.displayName) || 'Restaurant',
-  address: place.formattedAddress || '',
-  latitude: place.location?.latitude,
-  longitude: place.location?.longitude,
-  rating: Number.isFinite(place.rating) ? place.rating : null,
-  userRatingCount: Number.isFinite(place.userRatingCount)
-    ? place.userRatingCount
-    : 0,
-  priceLevel: normalizePriceLevel(place.priceLevel),
-  googleMapsUri: place.googleMapsUri || '',
+  name: place.poi?.name || 'Restaurant',
+  address: place.address?.freeformAddress || '',
+  latitude: place.position?.lat,
+  longitude: place.position?.lon,
+  rating: null,
+  userRatingCount: 0,
+  priceLevel: '',
+  googleMapsUri: Number.isFinite(place.position?.lat) && Number.isFinite(place.position?.lon)
+    ? `https://www.google.com/maps/search/?api=1&query=${place.position.lat},${place.position.lon}`
+    : '',
   websiteUri: place.websiteUri || '',
-  phone: place.nationalPhoneNumber || '',
-  openNow: place.currentOpeningHours?.openNow ?? null,
-  types: Array.isArray(place.types) ? place.types.slice(0, 4) : [],
+  phone: place.poi?.phone || '',
+  openNow: null,
+  types: Array.isArray(place.poi?.categories) ? place.poi.categories.slice(0, 4) : [],
 });
 
 const getApproximateAddress = async (latitude, longitude, apiKey) => {
-  const url = new URL(GOOGLE_GEOCODE_URL);
-  url.searchParams.set('latlng', `${latitude},${longitude}`);
+  const url = new URL(`${TOMTOM_REVERSE_GEOCODE_URL}/${latitude},${longitude}.json`);
   url.searchParams.set('key', apiKey);
 
   try {
     const response = await fetch(url);
     if (!response.ok) return '';
     const data = await response.json();
-    return data?.status === 'OK' ? data.results?.[0]?.formatted_address || '' : '';
+    return data?.addresses?.[0]?.address?.freeformAddress || '';
   } catch (error) {
     return '';
   }
@@ -59,11 +45,11 @@ const getApproximateAddress = async (latitude, longitude, apiKey) => {
 const handleRestaurantsRequest = async ({ method, body }) => {
   if (method !== 'POST') return jsonError(405, 'Method not allowed.');
 
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  const apiKey = process.env.TOMTOM_API_KEY;
   if (!apiKey) {
     return jsonError(
       503,
-      'Restaurants are not configured. Set GOOGLE_PLACES_API_KEY in your server environment.'
+      'Restaurants are not configured. Set TOMTOM_API_KEY in your server environment.'
     );
   }
 
@@ -101,58 +87,35 @@ const handleRestaurantsRequest = async ({ method, body }) => {
 
   let response;
   try {
-    response = await fetch(GOOGLE_PLACES_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': [
-          'places.id',
-          'places.displayName',
-          'places.formattedAddress',
-          'places.location',
-          'places.rating',
-          'places.userRatingCount',
-          'places.priceLevel',
-          'places.googleMapsUri',
-          'places.websiteUri',
-          'places.nationalPhoneNumber',
-          'places.currentOpeningHours.openNow',
-          'places.types',
-        ].join(','),
-      },
-      body: JSON.stringify({
-        includedTypes: ['restaurant'],
-        maxResultCount: MAX_RESULTS,
-        rankPreference: 'DISTANCE',
-        locationRestriction: {
-          circle: {
-            center: { latitude, longitude },
-            radius: radiusMiles * METERS_PER_MILE,
-          },
-        },
-      }),
-    });
+    const url = new URL(`${TOMTOM_SEARCH_URL}/.json`);
+    url.searchParams.set('lat', String(latitude));
+    url.searchParams.set('lon', String(longitude));
+    url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
+    url.searchParams.set('categorySet', '7315');
+    url.searchParams.set('limit', String(MAX_RESULTS));
+    url.searchParams.set('language', 'en-US');
+    url.searchParams.set('key', apiKey);
+    response = await fetch(url);
   } catch (error) {
-    return jsonError(502, 'Google Places could not be reached. Please try again.');
+    return jsonError(502, 'TomTom restaurant search could not be reached. Please try again.');
   }
 
   let data;
   try {
     data = await response.json();
   } catch (error) {
-    return jsonError(502, 'Google Places returned an unreadable response.');
+    return jsonError(502, 'TomTom returned an unreadable restaurant response.');
   }
 
   if (!response.ok) {
     return jsonError(
       502,
-      data?.error?.message || `Google Places returned an error (${response.status}).`
+      data?.error?.description || `TomTom returned an error (${response.status}).`
     );
   }
 
-  const restaurants = Array.isArray(data?.places)
-    ? data.places.map(normalizePlace)
+  const restaurants = Array.isArray(data?.results)
+    ? data.results.map(normalizePlace)
     : [];
   const address = await getApproximateAddress(latitude, longitude, apiKey);
 
