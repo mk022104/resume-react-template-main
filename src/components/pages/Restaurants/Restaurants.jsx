@@ -257,14 +257,18 @@ const Restaurants = () => {
   const [routeErrorsByRestaurantId, setRouteErrorsByRestaurantId] = useState({});
   const [loadingRouteId, setLoadingRouteId] = useState(null);
   const radiusMilesRef = useRef(DEFAULT_RADIUS_MILES);
+  const searchControllerRef = useRef(null);
 
   const searchRestaurants = useCallback(async (nextCoordinates, nextRadius = DEFAULT_RADIUS_MILES) => {
+    searchControllerRef.current?.abort();
+    const controller = new AbortController();
+    searchControllerRef.current = controller;
     setCoordinates(nextCoordinates);
     setStatus('loading');
     setErrorMessage('');
     setSelectedCategory('all');
     try {
-      const results = await requestRestaurants(nextCoordinates, nextRadius);
+      const results = await requestRestaurants(nextCoordinates, nextRadius, controller.signal);
       setRestaurants(Array.isArray(results?.restaurants) ? results.restaurants : []);
       setCoordinates(normalizeLocation(results?.location || nextCoordinates));
       setStatus('ready');
@@ -272,6 +276,10 @@ const Restaurants = () => {
       if (error.name === 'AbortError') return;
       setErrorMessage(error.message);
       setStatus('error');
+    } finally {
+      if (searchControllerRef.current === controller) {
+        searchControllerRef.current = null;
+      }
     }
   }, []);
 
@@ -301,6 +309,7 @@ const Restaurants = () => {
 
   useEffect(() => {
     loadBrowserLocation();
+    return () => searchControllerRef.current?.abort();
   }, [loadBrowserLocation]);
 
   const handleRadiusChange = (event) => {
@@ -452,7 +461,7 @@ const Restaurants = () => {
         <div className="restaurants-results" aria-live="polite">
           <div className="restaurants-results-heading">
             <h2>Restaurants near you</h2>
-            <span>{filteredRestaurants.length} found</span>
+            <span>{filteredRestaurants.length} found within {radiusMiles} miles</span>
           </div>
           <div className="restaurants-grid">
             {filteredRestaurants.map((restaurant) => (
