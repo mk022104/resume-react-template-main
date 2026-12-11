@@ -34,11 +34,25 @@ const normalizePlace = (place) => ({
     ? place.poi.brands.map((brand) => brand?.name).filter(Boolean).slice(0, 3)
     : [],
   hours: Array.isArray(place.poi?.openingHours?.timeRanges)
-    ? place.poi.openingHours.timeRanges.slice(0, 7).map((range) => ({
-        date: range.startTime?.date || '',
-        start: `${String(range.startTime?.hour ?? '').padStart(2, '0')}:${String(range.startTime?.minute ?? 0).padStart(2, '0')}`,
-        end: `${String(range.endTime?.hour ?? '').padStart(2, '0')}:${String(range.endTime?.minute ?? 0).padStart(2, '0')}`,
-      }))
+    ? place.poi.openingHours.timeRanges
+        .slice(0, 7)
+        .map((range) => {
+          const start = range?.startTime;
+          const end = range?.endTime;
+          const startHour = Number(start?.hour);
+          const endHour = Number(end?.hour);
+          const startMinute = Number(start?.minute || 0);
+          const endMinute = Number(end?.minute || 0);
+          const hasStart = Number.isFinite(startHour);
+          const hasEnd = Number.isFinite(endHour);
+          if (!hasStart || !hasEnd) return null;
+          return {
+            date: start.date || end.date || '',
+            start: `${String(startHour).padStart(2, '0')}:${String(startMinute).padStart(2, '0')}`,
+            end: `${String(endHour).padStart(2, '0')}:${String(endMinute).padStart(2, '0')}`,
+          };
+        })
+        .filter(Boolean)
     : [],
 });
 

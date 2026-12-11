@@ -4,6 +4,17 @@ import './Restaurants.css';
 
 const DEFAULT_RADIUS_MILES = 5;
 const RADIUS_OPTIONS = [1, 3, 5, 10, 20, 30];
+const FOOD_CATEGORIES = [
+  { id: 'all', label: 'All restaurants', terms: [] },
+  { id: 'pizza', label: 'Pizza', terms: ['pizza'] },
+  { id: 'indian', label: 'Indian', terms: ['indian'] },
+  { id: 'american', label: 'American', terms: ['american', 'hamburger', 'burger'] },
+  { id: 'mexican', label: 'Mexican', terms: ['mexican', 'taco'] },
+  { id: 'chinese', label: 'Chinese', terms: ['chinese'] },
+  { id: 'italian', label: 'Italian', terms: ['italian'] },
+  { id: 'cafe', label: 'Café', terms: ['cafe', 'coffee'] },
+  { id: 'fast-food', label: 'Fast food', terms: ['fast food', 'fast_food'] },
+];
 const LOCATION_OPTIONS = {
   forceRefresh: true,
   enableHighAccuracy: false,
@@ -236,6 +247,7 @@ const Restaurants = () => {
   const [coordinates, setCoordinates] = useState(null);
   const [restaurants, setRestaurants] = useState([]);
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [manualError, setManualError] = useState('');
   const [addressQuery, setAddressQuery] = useState('');
@@ -249,6 +261,7 @@ const Restaurants = () => {
     setCoordinates(nextCoordinates);
     setStatus('loading');
     setErrorMessage('');
+    setSelectedCategory('all');
     try {
       const results = await requestRestaurants(nextCoordinates, nextRadius);
       setRestaurants(Array.isArray(results?.restaurants) ? results.restaurants : []);
@@ -295,6 +308,16 @@ const Restaurants = () => {
     setRadiusMiles(nextRadius);
     if (coordinates) searchRestaurants(coordinates, nextRadius);
   };
+
+  const activeCategory = FOOD_CATEGORIES.find((category) => category.id === selectedCategory);
+  const filteredRestaurants = activeCategory?.terms.length
+    ? restaurants.filter((restaurant) => {
+        const labels = [...(restaurant.types || []), ...(restaurant.brands || [])]
+          .join(' ')
+          .toLowerCase();
+        return activeCategory.terms.some((term) => labels.includes(term));
+      })
+    : restaurants;
 
   const handleAddressSearch = async (event) => {
     event.preventDefault();
@@ -376,6 +399,21 @@ const Restaurants = () => {
         </p>
       ) : null}
 
+      <div className="restaurant-category-filter" role="group" aria-label="Filter restaurants by food category">
+        {FOOD_CATEGORIES.map((category) => (
+          <button
+            type="button"
+            key={category.id}
+            className={selectedCategory === category.id ? 'restaurant-category-button restaurant-category-button--active' : 'restaurant-category-button'}
+            aria-pressed={selectedCategory === category.id}
+            onClick={() => setSelectedCategory(category.id)}
+            disabled={status === 'locating' || status === 'loading'}
+          >
+            {category.label}
+          </button>
+        ))}
+      </div>
+
       {status === 'locating' || status === 'loading' ? (
         <div className="restaurants-message" role="status" aria-live="polite">
           <span className="restaurants-spinner" aria-hidden="true" />
@@ -405,18 +443,18 @@ const Restaurants = () => {
         </div>
       ) : null}
 
-      {status === 'ready' && restaurants.length === 0 ? (
-        <div className="restaurants-message"><p>No restaurants were found in this area. Try a wider radius.</p></div>
+      {status === 'ready' && filteredRestaurants.length === 0 ? (
+        <div className="restaurants-message"><p>No restaurants were found in this category. Try another category or a wider radius.</p></div>
       ) : null}
 
-      {restaurants.length > 0 ? (
+      {filteredRestaurants.length > 0 ? (
         <div className="restaurants-results" aria-live="polite">
           <div className="restaurants-results-heading">
             <h2>Restaurants near you</h2>
-            <span>{restaurants.length} found</span>
+            <span>{filteredRestaurants.length} found</span>
           </div>
           <div className="restaurants-grid">
-            {restaurants.map((restaurant) => (
+            {filteredRestaurants.map((restaurant) => (
               <RestaurantCard
                 key={restaurant.id}
                 restaurant={restaurant}

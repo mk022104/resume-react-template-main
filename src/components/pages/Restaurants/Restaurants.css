@@ -42,6 +42,52 @@
 .restaurants-attribution { margin: 1.25rem 0 0; font-size: 0.74rem; }
 .restaurants-location { margin: 0.45rem 0 0; color: #4f46e5; font-size: 0.74rem; font-weight: 600; }
 
+.restaurant-category-filter {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.4rem;
+  scrollbar-width: thin;
+}
+
+.restaurant-category-button {
+  min-height: 2.35rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  background: var(--theme-surface);
+  padding: 0.45rem 0.8rem;
+  color: var(--theme-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.restaurant-category-button:hover:not(:disabled) {
+  border-color: #a5b4fc;
+  color: #4338ca;
+}
+
+.restaurant-category-button--active,
+.restaurant-category-button--active:hover {
+  border-color: #4338ca;
+  background: #4338ca;
+  color: #fff;
+}
+
+.restaurant-category-button:focus-visible {
+  outline: 3px solid rgba(99, 102, 241, 0.45);
+  outline-offset: 2px;
+}
+
+.restaurant-category-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .restaurants-radius-control {
   display: grid;
   min-width: 8rem;

@@ -53,7 +53,8 @@ const handleRestaurantRouteRequest = async ({ method, body }) => {
   const url = new URL(`${TOMTOM_ROUTING_URL}/${routePath}/json`);
   url.searchParams.set('apiVersion', '2');
   url.searchParams.set('key', apiKey);
-  url.searchParams.set('routeType', 'fastest');
+  // Orbis v2 uses `fast`; `fastest` belongs to the legacy Routing API.
+  url.searchParams.set('routeType', 'fast');
   url.searchParams.set('traffic', 'true');
 
   let response;
