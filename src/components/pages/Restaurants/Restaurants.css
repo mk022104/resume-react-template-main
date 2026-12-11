@@ -191,6 +191,26 @@
 .restaurant-hours { margin-top: 0.75rem; color: var(--theme-muted); font-size: 0.74rem; }
 .restaurant-hours summary { width: fit-content; cursor: pointer; color: var(--theme-text); font-weight: 600; }
 .restaurant-hours ul { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; padding-left: 1rem; }
+.restaurants-load-more {
+  display: flex;
+  min-height: 2.75rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  border: 1px solid #4338ca;
+  border-radius: 0.75rem;
+  background: var(--theme-surface);
+  padding: 0.65rem 1rem;
+  color: #4338ca;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.restaurants-load-more:hover:not(:disabled) { background: #eef2ff; }
+.restaurants-load-more:focus-visible { outline: 3px solid rgba(99, 102, 241, 0.45); outline-offset: 3px; }
+.restaurants-load-more:disabled { cursor: wait; opacity: 0.65; }
 .restaurants-provider-attribution { margin: 1rem 0 0; font-size: 0.7rem; text-align: right; }
 
 @keyframes restaurants-spin { to { transform: rotate(360deg); } }

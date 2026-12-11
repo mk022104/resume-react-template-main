@@ -5,6 +5,7 @@ const MIN_RADIUS_MILES = 1;
 const MAX_RADIUS_MILES = 30;
 const METERS_PER_MILE = 1609.344;
 const MAX_RESULTS = 20;
+const MAX_OFFSET = 1900;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -135,6 +136,7 @@ const handleRestaurantsRequest = async ({ method, body }) => {
 
   const { latitude, longitude } = body;
   const radiusMiles = body.radiusMiles ?? 5;
+  const offset = body.offset ?? 0;
   if (
     !isValidCoordinate(latitude, -90, 90) ||
     !isValidCoordinate(longitude, -180, 180)
@@ -152,6 +154,13 @@ const handleRestaurantsRequest = async ({ method, body }) => {
       `Search radius must be between ${MIN_RADIUS_MILES} and ${MAX_RADIUS_MILES} miles.`
     );
   }
+  if (
+    !Number.isInteger(offset) ||
+    offset < 0 ||
+    offset > MAX_OFFSET
+  ) {
+    return jsonError(400, `Result offset must be between 0 and ${MAX_OFFSET}.`);
+  }
 
   let response;
   try {
@@ -161,6 +170,7 @@ const handleRestaurantsRequest = async ({ method, body }) => {
     url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
     url.searchParams.set('categorySet', '7315');
     url.searchParams.set('limit', String(MAX_RESULTS));
+    url.searchParams.set('ofs', String(offset));
     url.searchParams.set('language', 'en-US');
     url.searchParams.set('openingHours', 'nextSevenDays');
     url.searchParams.set('timezone', 'iana');
@@ -187,13 +197,24 @@ const handleRestaurantsRequest = async ({ method, body }) => {
   const restaurants = Array.isArray(data?.results)
     ? data.results.map(normalizePlace)
     : [];
-  const address = await getApproximateAddress(latitude, longitude, apiKey);
+  const totalResults = Number(data?.summary?.totalResults);
+  const hasMore = Number.isFinite(totalResults)
+    ? offset + restaurants.length < totalResults
+    : restaurants.length === MAX_RESULTS;
+  const address = offset === 0 ? await getApproximateAddress(latitude, longitude, apiKey) : '';
 
   return {
     status: 200,
     body: {
       restaurants,
       location: { latitude, longitude, address },
+      pagination: {
+        offset,
+        limit: MAX_RESULTS,
+        totalResults: Number.isFinite(totalResults) ? totalResults : null,
+        hasMore,
+        nextOffset: hasMore ? offset + restaurants.length : null,
+      },
     },
   };
 };

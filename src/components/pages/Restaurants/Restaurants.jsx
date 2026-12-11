@@ -23,11 +23,11 @@ const LOCATION_OPTIONS = {
   timeout: 10000,
 };
 
-const requestRestaurants = async (coordinates, radiusMiles, signal) => {
+const requestRestaurants = async (coordinates, radiusMiles, signal, offset = 0) => {
   const response = await fetch('/api/restaurants', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...coordinates, radiusMiles }),
+    body: JSON.stringify({ ...coordinates, radiusMiles, offset }),
     signal,
   });
   const contentType = response.headers?.get('content-type') || '';
@@ -45,6 +45,7 @@ const requestRestaurants = async (coordinates, radiusMiles, signal) => {
     return {
       restaurants: data.map(normalizeRestaurantCoordinates),
       location: coordinates,
+      pagination: { offset, limit: data.length, totalResults: null, hasMore: false, nextOffset: null },
     };
   }
   return {
@@ -52,6 +53,13 @@ const requestRestaurants = async (coordinates, radiusMiles, signal) => {
       ? data.restaurants.map(normalizeRestaurantCoordinates)
       : [],
     location: normalizeLocation(data?.location || coordinates),
+    pagination: data?.pagination || {
+      offset,
+      limit: data?.restaurants?.length || 0,
+      totalResults: null,
+      hasMore: false,
+      nextOffset: null,
+    },
   };
 };
 
@@ -256,8 +264,17 @@ const Restaurants = () => {
   const [routesByRestaurantId, setRoutesByRestaurantId] = useState({});
   const [routeErrorsByRestaurantId, setRouteErrorsByRestaurantId] = useState({});
   const [loadingRouteId, setLoadingRouteId] = useState(null);
+  const [pagination, setPagination] = useState({
+    offset: 0,
+    limit: 20,
+    totalResults: 0,
+    hasMore: false,
+    nextOffset: null,
+  });
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const radiusMilesRef = useRef(DEFAULT_RADIUS_MILES);
   const searchControllerRef = useRef(null);
+  const loadMoreControllerRef = useRef(null);
 
   const searchRestaurants = useCallback(async (nextCoordinates, nextRadius = DEFAULT_RADIUS_MILES) => {
     searchControllerRef.current?.abort();
@@ -268,9 +285,16 @@ const Restaurants = () => {
     setErrorMessage('');
     setSelectedCategory('all');
     try {
-      const results = await requestRestaurants(nextCoordinates, nextRadius, controller.signal);
+      const results = await requestRestaurants(nextCoordinates, nextRadius, controller.signal, 0);
       setRestaurants(Array.isArray(results?.restaurants) ? results.restaurants : []);
       setCoordinates(normalizeLocation(results?.location || nextCoordinates));
+      setPagination(results?.pagination || {
+        offset: 0,
+        limit: 20,
+        totalResults: null,
+        hasMore: false,
+        nextOffset: null,
+      });
       setStatus('ready');
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -307,9 +331,41 @@ const Restaurants = () => {
     }
   }, [searchRestaurants]);
 
+  const loadMoreRestaurants = useCallback(async () => {
+    if (!coordinates || !pagination.hasMore || isLoadingMore) return;
+
+    loadMoreControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreControllerRef.current = controller;
+    setIsLoadingMore(true);
+    try {
+      const results = await requestRestaurants(
+        coordinates,
+        radiusMiles,
+        controller.signal,
+        pagination.nextOffset ?? pagination.offset + pagination.limit
+      );
+      const nextRestaurants = Array.isArray(results?.restaurants)
+        ? results.restaurants
+        : [];
+      setRestaurants((current) => [...current, ...nextRestaurants]);
+      setPagination(results?.pagination || pagination);
+    } catch (error) {
+      if (error.name !== 'AbortError') setErrorMessage(error.message);
+    } finally {
+      if (loadMoreControllerRef.current === controller) {
+        loadMoreControllerRef.current = null;
+      }
+      setIsLoadingMore(false);
+    }
+  }, [coordinates, isLoadingMore, pagination, radiusMiles]);
+
   useEffect(() => {
     loadBrowserLocation();
-    return () => searchControllerRef.current?.abort();
+    return () => {
+      searchControllerRef.current?.abort();
+      loadMoreControllerRef.current?.abort();
+    };
   }, [loadBrowserLocation]);
 
   const handleRadiusChange = (event) => {
@@ -476,6 +532,16 @@ const Restaurants = () => {
               />
             ))}
           </div>
+          {pagination.hasMore ? (
+            <button
+              type="button"
+              className="restaurants-load-more"
+              onClick={loadMoreRestaurants}
+              disabled={isLoadingMore}
+            >
+              {isLoadingMore ? 'Loading more restaurants…' : 'Load more restaurants'}
+            </button>
+          ) : null}
           <p className="restaurants-provider-attribution">Powered by TomTom</p>
         </div>
       ) : null}
