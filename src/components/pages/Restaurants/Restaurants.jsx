@@ -30,13 +30,30 @@ const requestRestaurants = async (coordinates, radiusMiles, signal) => {
     throw new Error(data?.error || 'Restaurants could not be loaded.');
   }
   if (Array.isArray(data)) {
-    return { restaurants: data, location: coordinates };
+    return {
+      restaurants: data.map(normalizeRestaurantCoordinates),
+      location: coordinates,
+    };
   }
   return {
-    restaurants: Array.isArray(data?.restaurants) ? data.restaurants : [],
-    location: data?.location || coordinates,
+    restaurants: Array.isArray(data?.restaurants)
+      ? data.restaurants.map(normalizeRestaurantCoordinates)
+      : [],
+    location: normalizeLocation(data?.location || coordinates),
   };
 };
+
+const normalizeLocation = (location) => ({
+  ...location,
+  latitude: Number(location?.latitude),
+  longitude: Number(location?.longitude),
+});
+
+const normalizeRestaurantCoordinates = (restaurant) => ({
+  ...restaurant,
+  latitude: Number(restaurant?.latitude),
+  longitude: Number(restaurant?.longitude),
+});
 
 const requestRestaurantRoute = async (origin, destination) => {
   const response = await fetch('/api/restaurant-route', {
@@ -100,6 +117,36 @@ const formatDuration = (seconds) => {
     : `${minutes} min`;
 };
 
+const formatOpeningTime = (value) => {
+  const [hoursText, minutesText] = String(value || '').split(':');
+  const hours = Number(hoursText);
+  const minutes = Number(minutesText);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value || 'Time unavailable';
+
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  return `${displayHours}:${String(minutes).padStart(2, '0')} ${period}`;
+};
+
+const getGoogleMapsDirectionsUrl = (origin, restaurant) => {
+  if (
+    !origin ||
+    !Number.isFinite(Number(origin.latitude)) ||
+    !Number.isFinite(Number(origin.longitude)) ||
+    !Number.isFinite(Number(restaurant.latitude)) ||
+    !Number.isFinite(Number(restaurant.longitude))
+  ) {
+    return restaurant.googleMapsUri || '';
+  }
+
+  const url = new URL('https://www.google.com/maps/dir/');
+  url.searchParams.set('api', '1');
+  url.searchParams.set('origin', `${origin.latitude},${origin.longitude}`);
+  url.searchParams.set('destination', `${restaurant.latitude},${restaurant.longitude}`);
+  url.searchParams.set('travelmode', 'driving');
+  return url.toString();
+};
+
 const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute, onRouteRequest }) => (
   <article className="restaurant-card">
     <div className="restaurant-card-icon" aria-hidden="true">
@@ -145,9 +192,13 @@ const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute,
         >
           {isLoadingRoute ? 'Loading route…' : 'Get directions'}
         </button>
-        {restaurant.googleMapsUri ? (
-          <a href={restaurant.googleMapsUri} target="_blank" rel="noreferrer">
-            View on Google Maps
+        {getGoogleMapsDirectionsUrl(origin, restaurant) ? (
+          <a
+            href={getGoogleMapsDirectionsUrl(origin, restaurant)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open directions
           </a>
         ) : null}
         {restaurant.websiteUri ? (
@@ -169,7 +220,9 @@ const RestaurantCard = ({ restaurant, origin, route, routeError, isLoadingRoute,
           <summary>Opening hours</summary>
           <ul>
             {restaurant.hours.map((hours) => (
-              <li key={`${restaurant.id}-${hours.date}`}>{hours.date}: {hours.start}–{hours.end}</li>
+              <li key={`${restaurant.id}-${hours.date}`}>
+                {hours.date}: {formatOpeningTime(hours.start)} – {formatOpeningTime(hours.end)}
+              </li>
             ))}
           </ul>
         </details>
@@ -199,7 +252,7 @@ const Restaurants = () => {
     try {
       const results = await requestRestaurants(nextCoordinates, nextRadius);
       setRestaurants(Array.isArray(results?.restaurants) ? results.restaurants : []);
-      setCoordinates(results?.location || nextCoordinates);
+      setCoordinates(normalizeLocation(results?.location || nextCoordinates));
       setStatus('ready');
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -266,15 +319,15 @@ const Restaurants = () => {
   const handleRouteRequest = async (restaurant) => {
     if (
       !coordinates ||
-      !Number.isFinite(restaurant.latitude) ||
-      !Number.isFinite(restaurant.longitude)
+      !Number.isFinite(Number(restaurant.latitude)) ||
+      !Number.isFinite(Number(restaurant.longitude))
     ) return;
     setLoadingRouteId(restaurant.id);
     setRouteErrorsByRestaurantId((current) => ({ ...current, [restaurant.id]: '' }));
     try {
       const route = await requestRestaurantRoute(coordinates, {
-        latitude: restaurant.latitude,
-        longitude: restaurant.longitude,
+        latitude: Number(restaurant.latitude),
+        longitude: Number(restaurant.longitude),
       });
       setRoutesByRestaurantId((current) => ({ ...current, [restaurant.id]: route }));
     } catch (error) {
