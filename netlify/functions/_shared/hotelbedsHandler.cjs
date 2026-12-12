@@ -68,6 +68,33 @@ const geocodeWithOpenMeteo = async (query, signal) => {
   };
 };
 
+const geocodeWithNominatim = async (query, signal) => {
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', query);
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('limit', '1');
+  const response = await fetch(url, {
+    signal,
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'portfolio-hotel-search/1.0',
+    },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(`Nominatim geocoding returned ${response.status}.`);
+  const result = data?.[0];
+  const latitude = numberInRange(result?.lat, -90, 90);
+  const longitude = numberInRange(result?.lon, -180, 180);
+  if (latitude === null || longitude === null) {
+    throw new Error('Nominatim returned no usable coordinates.');
+  }
+  return {
+    latitude,
+    longitude,
+    address: result.display_name || query,
+  };
+};
+
 const geocodeAddress = async (query, signal) => {
   const errors = [];
   const tomtomKey = process.env.TOMTOM_API_KEY;
@@ -78,6 +105,13 @@ const geocodeAddress = async (query, signal) => {
       if (error.name === 'AbortError') throw error;
       errors.push(error);
     }
+  }
+
+  try {
+    return await geocodeWithNominatim(query, signal);
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    errors.push(error);
   }
 
   try {
