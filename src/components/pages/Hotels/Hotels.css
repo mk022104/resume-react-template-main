@@ -74,7 +74,27 @@
 }
 
 .hotels-location-field {
+  display: flex;
+  flex-direction: column;
   grid-column: span 2;
+}
+
+.hotels-location-button {
+  align-self: flex-start;
+  margin-top: 0.45rem;
+  border: 0;
+  background: transparent;
+  color: #4f46e5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0;
+}
+
+.hotels-location-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .hotels-field-hint {

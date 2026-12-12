@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getBrowserLocation } from '../../common/browserLocation';
 import {
   getHotelDetails,
   getRoomRates,
-  searchHotels,
 } from '../../../services/pilotHotelMcp';
+import { searchHotels } from '../../../services/hotelbedsApi';
 import './Hotels.css';
 
 const formatDate = (date) => {
@@ -32,7 +33,7 @@ const getHotels = (response) => {
     payload?.items ||
     payload?.data?.hotels;
   if (Array.isArray(hotels)) return hotels;
-  throw new Error('Pilot returned an unexpected hotel search response.');
+  throw new Error('Hotelbeds returned an unexpected hotel search response.');
 };
 
 const getNextOffset = (response) => {
@@ -278,7 +279,7 @@ const HotelCard = ({ hotel, search }) => {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                View on Pilot
+                View on Hotelbeds
               </a>
             ) : null}
             <button type="button" onClick={toggleDetails} disabled={!hotelId}>
@@ -391,6 +392,8 @@ const Hotels = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [coordinates, setCoordinates] = useState(null);
+  const [locationStatus, setLocationStatus] = useState('');
   const searchRef = useRef(null);
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -403,6 +406,26 @@ const Hotels = () => {
   const updateForm = (event) => {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
+    if (['city', 'country', 'location'].includes(name)) setCoordinates(null);
+  };
+
+  const useMyLocation = async () => {
+    setLocationStatus('Finding your location…');
+    setErrorMessage('');
+    try {
+      const location = await getBrowserLocation({
+        forceRefresh: true,
+        enableHighAccuracy: false,
+        maximumAge: 300000,
+        timeout: 10000,
+      });
+      setCoordinates(location);
+      setForm((current) => ({ ...current, city: '', country: '', location: '' }));
+      setLocationStatus('Browser location selected · 10-mile radius');
+    } catch (error) {
+      setLocationStatus('');
+      setErrorMessage(error.message || 'Browser location could not be determined.');
+    }
   };
 
   const loadPage = async (arguments_, offset, append) => {
@@ -447,8 +470,8 @@ const Hotels = () => {
       .map((value) => value.trim())
       .filter(Boolean)
       .join(', ');
-    if (!location) {
-      setErrorMessage('Enter a city, country, or location to search.');
+    if (!location && !coordinates) {
+      setErrorMessage('Enter a worldwide address or select browser location.');
       return;
     }
     if (!form.checkIn || !form.checkOut || form.checkIn >= form.checkOut) {
@@ -463,6 +486,8 @@ const Hotels = () => {
       guests: Number(form.guests),
       rooms: Number(form.rooms),
       currency: form.currency.toUpperCase(),
+      ...(coordinates || {}),
+      radiusMiles: 10,
       limit: 10,
     };
     searchRef.current = arguments_;
@@ -481,10 +506,10 @@ const Hotels = () => {
   return (
     <section className="hotels-page" aria-labelledby="hotels-title">
       <header className="hotels-heading">
-        <p className="hotels-eyebrow">Pilot hotel search</p>
+        <p className="hotels-eyebrow">Hotelbeds hotel search</p>
         <h1 id="hotels-title">Find your next hotel</h1>
         <p className="hotels-subtitle">
-          Search worldwide stays and compare live room availability from Pilot.
+          Search worldwide stays or hotels within 10 miles of your browser location.
         </p>
       </header>
 
@@ -519,6 +544,19 @@ const Hotels = () => {
               autoComplete="street-address"
               placeholder="Optional neighborhood or place"
             />
+            <button
+              className="hotels-location-button"
+              type="button"
+              onClick={useMyLocation}
+              disabled={loading}
+            >
+              Use my location
+            </button>
+            {locationStatus ? (
+              <span className="hotels-field-hint" role="status">
+                {locationStatus}
+              </span>
+            ) : null}
           </label>
           <label>
             Check-in
@@ -591,7 +629,7 @@ const Hotels = () => {
       ) : null}
       {loading ? (
         <p className="hotel-status" role="status">
-          Searching Pilot for available hotels…
+            Searching Hotelbeds for available hotels…
         </p>
       ) : null}
       {hasSearched && !loading && !errorMessage && hotels.length === 0 ? (

@@ -3,12 +3,15 @@ import Hotels from './Hotels';
 import {
   getHotelDetails,
   getRoomRates,
-  searchHotels,
 } from '../../../services/pilotHotelMcp';
+import { searchHotels } from '../../../services/hotelbedsApi';
 
 jest.mock('../../../services/pilotHotelMcp', () => ({
   getHotelDetails: jest.fn(),
   getRoomRates: jest.fn(),
+}));
+
+jest.mock('../../../services/hotelbedsApi', () => ({
   searchHotels: jest.fn(),
 }));
 
@@ -89,7 +92,7 @@ describe('Hotels page', () => {
       offset: 0,
     });
     expect(
-      screen.getByRole('link', { name: 'View on Pilot' })
+      screen.getByRole('link', { name: 'View on Hotelbeds' })
     ).toHaveAttribute('href', 'https://pilotplans.com/hotels/hotel-1');
 
     fireEvent.click(

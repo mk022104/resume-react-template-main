@@ -111,7 +111,7 @@ export const portfolioData = {
     '/hotels': {
       title: 'Hotel search | Madhukar Ganga',
       description:
-        'Search worldwide hotels, compare room offers, and check availability through Pilot.',
+        'Search worldwide hotels or hotels within 10 miles of your browser location through Hotelbeds.',
     },
     '/restaurants': {
       title: 'Restaurants near you | Madhukar Ganga',

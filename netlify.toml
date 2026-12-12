@@ -9,6 +9,12 @@
   functions = "netlify/functions"
 
 [[redirects]]
+  from = "/api/hotels"
+  to = "/.netlify/functions/hotels"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/restaurants"
   to = "/.netlify/functions/restaurants"
   status = 200
