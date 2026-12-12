@@ -5,10 +5,13 @@ const DEFAULT_RADIUS_MILES = 10;
 const MAX_RESULTS = 10;
 const MAX_OFFSET = 1000;
 
-const getHotelbedsBaseUrl = () =>
-  process.env.HOTELBEDS_ENVIRONMENT === 'production'
+const getHotelbedsBaseUrl = () => {
+  if (process.env.HOTELBEDS_BASE_URL) return process.env.HOTELBEDS_BASE_URL.replace(/\/$/, '');
+  const environment = String(process.env.HOTELBEDS_ENVIRONMENT || 'test').toLowerCase();
+  return ['production', 'live'].includes(environment)
     ? 'https://api.hotelbeds.com'
     : 'https://api.test.hotelbeds.com';
+};
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -227,7 +230,20 @@ const handleHotelbedsRequest = async ({ method, body, signal }) => {
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail = data?.error?.description || data?.error?.message || data?.message;
+      const detail =
+        data?.error?.description ||
+        data?.error?.message ||
+        (typeof data?.error === 'string' ? data.error : '') ||
+        data?.message;
+      if (response.status === 401 || response.status === 403) {
+        const environment = String(process.env.HOTELBEDS_ENVIRONMENT || 'test');
+        return jsonError(
+          response.status,
+          `Hotelbeds denied access (${response.status}) in the ${environment} environment. ` +
+            'Use the Hotel API key and matching secret for this environment, verify the Hotel Booking API is enabled, and confirm the server clock is accurate.' +
+            (detail ? ` Provider message: ${detail}` : '')
+        );
+      }
       return jsonError(response.status, detail || `Hotelbeds returned an error (${response.status}).`);
     }
 
