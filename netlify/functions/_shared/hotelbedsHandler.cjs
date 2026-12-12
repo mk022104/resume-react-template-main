@@ -23,32 +23,76 @@ const createSignature = (apiKey, secret) =>
     .update(`${apiKey}${secret}${Math.floor(Date.now() / 1000)}`)
     .digest('hex');
 
-const geocodeAddress = async (query, signal) => {
-  const tomtomKey = process.env.TOMTOM_API_KEY;
-  if (!tomtomKey) {
-    throw new Error(
-      'Address search is not configured. Set TOMTOM_API_KEY or use browser location.'
-    );
-  }
+const geocodeWithTomTom = async (query, signal, apiKey) => {
   const url = new URL('https://api.tomtom.com/search/2/geocode');
   url.searchParams.set('query', query);
   url.searchParams.set('limit', '1');
   url.searchParams.set('language', 'en-US');
-  url.searchParams.set('key', tomtomKey);
+  url.searchParams.set('key', apiKey);
   const response = await fetch(url, { signal });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error('The address service could not be reached.');
-  const position = data?.results?.[0]?.position;
+  if (!response.ok) throw new Error(`TomTom geocoding returned ${response.status}.`);
+  const result = data?.results?.[0];
+  const position = result?.position;
   const latitude = numberInRange(position?.lat, -90, 90);
   const longitude = numberInRange(position?.lon, -180, 180);
   if (latitude === null || longitude === null) {
-    throw new Error('The address service returned no usable coordinates.');
+    throw new Error('TomTom returned no usable coordinates.');
   }
   return {
     latitude,
     longitude,
-    address: data.results[0].address?.freeformAddress || query,
+    address: result.address?.freeformAddress || query,
   };
+};
+
+const geocodeWithOpenMeteo = async (query, signal) => {
+  const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  url.searchParams.set('name', query);
+  url.searchParams.set('count', '1');
+  url.searchParams.set('language', 'en');
+  url.searchParams.set('format', 'json');
+  const response = await fetch(url, { signal });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(`Open-Meteo geocoding returned ${response.status}.`);
+  const result = data?.results?.[0];
+  const latitude = numberInRange(result?.latitude, -90, 90);
+  const longitude = numberInRange(result?.longitude, -180, 180);
+  if (latitude === null || longitude === null) {
+    throw new Error('Open-Meteo returned no usable coordinates.');
+  }
+  return {
+    latitude,
+    longitude,
+    address: [result.name, result.admin1, result.country].filter(Boolean).join(', ') || query,
+  };
+};
+
+const geocodeAddress = async (query, signal) => {
+  const errors = [];
+  const tomtomKey = process.env.TOMTOM_API_KEY;
+  if (tomtomKey) {
+    try {
+      return await geocodeWithTomTom(query, signal, tomtomKey);
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      errors.push(error);
+    }
+  }
+
+  try {
+    return await geocodeWithOpenMeteo(query, signal);
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    errors.push(error);
+  }
+
+  const noCoordinates = errors.some((error) => /no usable coordinates/i.test(error.message));
+  throw new Error(
+    noCoordinates
+      ? 'The address service returned no usable coordinates.'
+      : 'The address service could not be reached. Try browser location or include a city and country.'
+  );
 };
 
 const getCoordinates = async (body, signal) => {
