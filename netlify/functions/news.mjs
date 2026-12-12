@@ -1,4 +1,5 @@
 const COUNTRY_CODES = new Set(['US', 'IN', 'GB', 'CA', 'AU', 'DE', 'JP', 'BR']);
+const LANGUAGE_CODES = new Set(['en', 'hi', 'te', 'ta', 'bn', 'mr', 'gu', 'kn', 'ml', 'pa', 'or', 'as']);
 
 const decodeXml = (value = '') => value
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -29,16 +30,18 @@ export default async (request) => {
   const requestUrl = new URL(request.url);
   const country = (requestUrl.searchParams.get('country') || 'US').toUpperCase();
   const query = requestUrl.searchParams.get('query') || '';
+  const language = (requestUrl.searchParams.get('language') || 'en').toLowerCase();
+  const region = requestUrl.searchParams.get('region') || '';
 
-  if (!COUNTRY_CODES.has(country)) {
+  if (!COUNTRY_CODES.has(country) || !LANGUAGE_CODES.has(language)) {
     return Response.json({ error: 'Unsupported country.' }, { status: 400 });
   }
 
   const feedUrl = new URL('https://news.google.com/rss/search');
-  feedUrl.searchParams.set('q', query || 'news');
-  feedUrl.searchParams.set('hl', 'en-US');
+  feedUrl.searchParams.set('q', [query || 'news', region].filter(Boolean).join(' '));
+  feedUrl.searchParams.set('hl', `${language}-${country}`);
   feedUrl.searchParams.set('gl', country);
-  feedUrl.searchParams.set('ceid', `${country}:en`);
+  feedUrl.searchParams.set('ceid', `${country}:${language}`);
 
   try {
     const response = await fetch(feedUrl, {
