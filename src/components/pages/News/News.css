@@ -83,3 +83,17 @@
 @media (max-width: 480px) {
   .news-toolbar--india .news-india-filters { grid-template-columns: 1fr; gap: .85rem; }
 }
+
+:root[data-theme='dark'] .news-category {
+  background: transparent;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+:root[data-theme='dark'] .news-category:hover,
+:root[data-theme='dark'] .news-category--active {
+  background: #818cf8;
+  border-color: #a5b4fc;
+  color: #111827;
+  font-weight: 700;
+}
