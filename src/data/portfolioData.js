@@ -57,6 +57,7 @@ export const portfolioData = {
     { title: 'Rentals', to: '/rentals' },
     { title: 'Hotels', to: '/hotels' },
     { title: 'Restaurants', to: '/restaurants' },
+    { title: 'News', to: '/news' },
   ],
   routeMetadata: {
     '/about': {
@@ -117,6 +118,11 @@ export const portfolioData = {
       title: 'Restaurants near you | Madhukar Ganga',
       description:
         'Discover nearby restaurants with ratings, price levels, opening status, and Google Maps directions.',
+    },
+    '/news': {
+      title: 'World News | Madhukar Ganga',
+      description:
+        'Explore current world news by country and topic, powered by Google News RSS.',
     },
   },
   about: {

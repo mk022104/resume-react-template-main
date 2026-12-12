@@ -10,6 +10,7 @@ export const ANALYTICS_ROUTE_TITLES = {
   '/group': 'Info',
   '/weather': 'Weather',
   '/restaurants': 'Restaurants',
+  '/news': 'News',
 };
 
 export const CHAT_WELCOME_MESSAGE =
