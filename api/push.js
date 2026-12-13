@@ -90,6 +90,14 @@ module.exports = async function push(req, res) {
     return json(res, { error: 'Unknown push action.' }, 400);
   } catch (error) {
     console.error('Vercel push notification error:', error);
-    return json(res, { error: 'Push notification service is unavailable.' }, 503);
+    const errorMessage =
+      error.message === 'Vercel Redis is not configured.'
+        ? 'Vercel Redis is not configured. Add KV_REST_API_URL and KV_REST_API_TOKEN.'
+        : error.message === 'Web Push VAPID keys are not configured.'
+          ? 'Vercel is missing PUSH_VAPID_PUBLIC_KEY or PUSH_VAPID_PRIVATE_KEY.'
+          : error.statusCode
+            ? `Web Push provider rejected the notification (${error.statusCode}).`
+            : 'Push notification service is unavailable.';
+    return json(res, { error: errorMessage }, 503);
   }
 };
