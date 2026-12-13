@@ -1,5 +1,8 @@
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
 import { getStore } from '@netlify/blobs';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 const SUBSCRIPTION_KEY = 'admin';
 
@@ -96,6 +99,14 @@ export default async (request) => {
     return json({ error: 'Unknown push action.' }, 400);
   } catch (error) {
     console.error('Push notification error:', error);
-    return json({ error: 'Push notification service is unavailable.' }, 503);
+    return json(
+      {
+        error:
+          error.message === 'Push notifications are not configured.'
+            ? 'Netlify is missing PUSH_VAPID_PUBLIC_KEY or PUSH_VAPID_PRIVATE_KEY.'
+            : 'Push notification service is unavailable.',
+      },
+      503
+    );
   }
 };

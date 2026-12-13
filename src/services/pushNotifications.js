@@ -34,7 +34,12 @@ export const enableAdminPush = async (token) => {
 
   const keyResponse = await fetch(PUSH_ENDPOINT);
   const keyData = await readJsonResponse(keyResponse);
-  if (!keyResponse.ok || !keyData.publicKey) throw new Error(keyData.error || 'Could not load push configuration.');
+  if (!keyResponse.ok) {
+    throw new Error(keyData.error || `Push configuration request failed (${keyResponse.status}).`);
+  }
+  if (!keyData.publicKey) {
+    throw new Error('Netlify did not return PUSH_VAPID_PUBLIC_KEY. Add the VAPID variables and redeploy.');
+  }
 
   const registration = await navigator.serviceWorker.register('/push-sw.js');
   const subscription =
