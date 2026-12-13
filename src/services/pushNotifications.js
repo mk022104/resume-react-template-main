@@ -1,5 +1,6 @@
 const PUSH_ENDPOINT = '/api/push';
 const ONESIGNAL_SDK_URL = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+let oneSignalInitialization;
 
 const readJsonResponse = async (response) => {
   const responseText = await response.text();
@@ -33,7 +34,10 @@ export const enableAdminPush = async (token) => {
   if (!configResponse.ok) throw new Error(config.error || 'Push configuration request failed.');
 
   const OneSignal = await loadOneSignal();
-  await OneSignal.init({ appId: config.appId });
+  if (!oneSignalInitialization) {
+    oneSignalInitialization = OneSignal.init({ appId: config.appId });
+  }
+  await oneSignalInitialization;
   await OneSignal.Notifications.requestPermission();
   if (!OneSignal.User.PushSubscription.optedIn) throw new Error('Notification permission was not granted.');
   const subscriptionId = OneSignal.User.PushSubscription.id;
