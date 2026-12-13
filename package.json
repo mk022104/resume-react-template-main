@@ -10,6 +10,7 @@
     "@google/genai": "^2.11.0",
     "@material-tailwind/react": "^2.1.9",
     "@material/linear-progress": "^14.0.0",
+    "@netlify/blobs": "^11.1.13",
     "@ramonak/react-progress-bar": "^5.0.3",
     "@szhsin/react-accordion": "^1.2.3",
     "@testing-library/jest-dom": "^5.11.4",
@@ -33,6 +34,7 @@
     "react-router-dom": "^5.3.4",
     "react-scripts": "^4.0.1",
     "react-toastify": "^7.0.4",
+    "web-push": "^4.0.0",
     "web-vitals": "^1.0.1"
   },
   "resolutions": {
@@ -46,6 +48,7 @@
     "test:coverage": "craco test --coverage --watchAll=false",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
+    "generate:vapid": "node generate-vapid.js",
     "lint": "eslint src --ext .js,.jsx",
     "lint:components": "eslint src/components --ext .js,.jsx",
     "prepare": "husky",

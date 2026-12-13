@@ -122,6 +122,34 @@ localStorage.removeItem('portfolio_analytics_consent');
 location.reload();
 ```
 
+## Admin browser push notifications
+
+The contact form can send a browser push notification to one subscribed admin
+browser when a visitor submission succeeds or fails. Visitors do not get
+subscribed. The subscription is stored in Netlify Blobs so it survives function
+restarts and deploys.
+
+1. Generate a VAPID key pair locally:
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+2. Add these Netlify environment variables, then redeploy:
+
+   - `PUSH_VAPID_PUBLIC_KEY` — the generated public key
+   - `PUSH_VAPID_PRIVATE_KEY` — the generated private key; never expose this in React variables
+   - `PUSH_VAPID_SUBJECT` — an admin email such as `mailto:you@example.com`
+   - `PUSH_SETUP_TOKEN` — a long random setup token; do not commit it
+
+3. On the browser/device where you want alerts, open `/contact?push-setup=1`,
+   enter `PUSH_SETUP_TOKEN`, and choose **Enable notifications**.
+
+The browser must allow notifications and remain subscribed to receive alerts.
+Only one admin subscription is retained; enabling it on another browser replaces
+the previous subscription. Browser push does not guarantee delivery when the
+browser or operating system has disabled notifications.
+
 ### Page-view tracking
 
 Automatic initial page views are disabled in the GA4 configuration to avoid duplicate hits. Client-side route changes are tracked separately as `page_view` events through the React Router integration.

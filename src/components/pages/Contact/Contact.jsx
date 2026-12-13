@@ -9,6 +9,7 @@ import { trackPortfolioEvent } from '../../Analytics/plausibleAnalyticsUtils';
 import { usePortfolioData } from '../../../context/PortfolioContext';
 import { FaEnvelope, FaTag, FaUser } from 'react-icons/fa';
 import { CONTACT_MAX_CHARACTERS } from '../../../constants';
+import { enableAdminPush, notifyAdminPush } from '../../../services/pushNotifications';
 const Modal = ({ isOpen, onClose, children }) => {
   if (!isOpen) return null;
 
@@ -40,6 +41,10 @@ const Contact = () => {
   const [phoneNumberError, setPhoneNumberError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [pushToken, setPushToken] = useState('');
+  const [pushStatus, setPushStatus] = useState('');
+  const isPushSetupMode =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('push-setup');
 
   const maxCharacters = CONTACT_MAX_CHARACTERS;
   const getPhoneNumberError = (value) =>
@@ -88,6 +93,7 @@ const Contact = () => {
       .then(
         (result) => {
           if (result) {
+            void notifyAdminPush('success');
             setIsModalOpen(true);
             trackPortfolioEvent('generate_lead', {
               lead_source: 'contact_form',
@@ -99,6 +105,7 @@ const Contact = () => {
           }
         },
         (error) => {
+          void notifyAdminPush('error');
           toast.error('Please fill contact details correctly', +error.message);
           trackPortfolioEvent('contact_form_failure', {
             error_type: error?.text ? 'email_service' : 'network_or_unknown',
@@ -110,10 +117,36 @@ const Contact = () => {
     setPhoneNumber(undefined);
     setPhoneNumberError('');
   };
+  const handleEnablePush = async () => {
+    setPushStatus('Requesting notification permission…');
+    try {
+      await enableAdminPush(pushToken.trim());
+      setPushStatus('Admin notifications enabled on this browser.');
+    } catch (error) {
+      setPushStatus(error.message || 'Could not enable notifications.');
+    }
+  };
   const numberofCharacters = maxCharacters - input.length;
   const hasInvalidPhoneNumberLength = Boolean(phoneNumberError);
   return (
     <section className="contact-section">
+        {isPushSetupMode && (
+          <aside className="contact-push-setup" aria-label="Admin push notification setup">
+            <p className="contact-eyebrow">Admin notification setup</p>
+            <p>Enable browser alerts for new contact submissions and delivery errors on this device.</p>
+            <div className="contact-push-controls">
+              <input
+                type="password"
+                value={pushToken}
+                onChange={(event) => setPushToken(event.target.value)}
+                placeholder="Push setup token"
+                aria-label="Push setup token"
+              />
+              <button type="button" onClick={handleEnablePush}>Enable notifications</button>
+            </div>
+            {pushStatus && <p role="status">{pushStatus}</p>}
+          </aside>
+        )}
         <form
           className="contact-form"
           ref={form}

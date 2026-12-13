@@ -2,6 +2,51 @@
   padding: 1.5rem 1rem 2rem;
 }
 
+.contact-push-setup {
+  width: 100%;
+  margin: 0 auto 1rem;
+  border: 1px solid #c7d2fe;
+  border-radius: 1rem;
+  background: #eef2ff;
+  padding: 1rem 1.15rem;
+  color: #3730a3;
+}
+
+.contact-push-setup p {
+  margin: 0.35rem 0;
+  font-size: 0.85rem;
+}
+
+.contact-push-controls {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.contact-push-controls input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #a5b4fc;
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.contact-push-controls button {
+  border: 0;
+  border-radius: 0.5rem;
+  background: #4338ca;
+  padding: 0.65rem 0.85rem;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .contact-push-controls {
+    flex-direction: column;
+  }
+}
+
 .contact-form {
   width: 100%;
   margin: 2rem auto 0;
