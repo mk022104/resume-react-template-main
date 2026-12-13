@@ -1,0 +1,88 @@
+const webpush = require('web-push');
+const { Redis } = require('@upstash/redis');
+
+const SUBSCRIPTION_KEY = 'portfolio:push:admin';
+
+const json = (res, body, status = 200) =>
+  res.status(status).json(body);
+
+const getRedis = () => {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) {
+    throw new Error('Vercel Redis is not configured.');
+  }
+  return new Redis({ url, token });
+};
+
+const configureWebPush = () => {
+  const publicKey = process.env.PUSH_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.PUSH_VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) {
+    throw new Error('Web Push VAPID keys are not configured.');
+  }
+  webpush.setVapidDetails(
+    process.env.PUSH_VAPID_SUBJECT || 'mailto:admin@example.com',
+    publicKey,
+    privateKey
+  );
+  return publicKey;
+};
+
+module.exports = async function push(req, res) {
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (!['GET', 'POST'].includes(req.method)) return json(res, { error: 'Method not allowed.' }, 405);
+
+  try {
+    const publicKey = configureWebPush();
+    if (req.method === 'GET') return json(res, { publicKey });
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    if (!body || typeof body !== 'object') return json(res, { error: 'Request body must be valid JSON.' }, 400);
+
+    if (body.action === 'subscribe') {
+      if (!process.env.PUSH_SETUP_TOKEN || body.token !== process.env.PUSH_SETUP_TOKEN) {
+        return json(res, { error: 'Invalid push setup token.' }, 403);
+      }
+      if (!body.subscription?.endpoint || !body.subscription?.keys) {
+        return json(res, { error: 'A valid browser push subscription is required.' }, 400);
+      }
+      await getRedis().set(SUBSCRIPTION_KEY, body.subscription);
+      return json(res, { subscribed: true });
+    }
+
+    if (body.action === 'notify') {
+      const subscription = await getRedis().get(SUBSCRIPTION_KEY);
+      if (!subscription) return json(res, { delivered: false, reason: 'not_subscribed' });
+
+      const eventType = body.event === 'error' ? 'error' : 'success';
+      const notification = eventType === 'error'
+        ? {
+            title: 'Contact form error',
+            body: 'A visitor tried to submit the contact form, but delivery failed.',
+            tag: 'contact-form-error',
+          }
+        : {
+            title: 'New contact form submission',
+            body: 'A visitor submitted the contact form successfully.',
+            tag: 'contact-form-submission',
+          };
+
+      try {
+        await webpush.sendNotification(subscription, JSON.stringify(notification));
+        return json(res, { delivered: true });
+      } catch (error) {
+        if (error.statusCode === 404 || error.statusCode === 410) {
+          await getRedis().del(SUBSCRIPTION_KEY);
+          return json(res, { delivered: false, reason: 'subscription_expired' });
+        }
+        throw error;
+      }
+    }
+
+    return json(res, { error: 'Unknown push action.' }, 400);
+  } catch (error) {
+    console.error('Vercel push notification error:', error);
+    return json(res, { error: 'Push notification service is unavailable.' }, 503);
+  }
+};

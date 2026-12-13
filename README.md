@@ -145,6 +145,11 @@ restarts and deploys.
 3. On the browser/device where you want alerts, open `/contact?push-setup=1`,
    enter `PUSH_SETUP_TOKEN`, and choose **Enable notifications**.
 
+For Vercel deployments, add a Redis/Upstash storage integration and make sure
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` are available to the deployment. The
+Vercel function is [api/push.js](./api/push.js); without Redis, Vercel cannot
+persist the browser subscription between serverless invocations.
+
 The browser must allow notifications and remain subscribed to receive alerts.
 Only one admin subscription is retained; enabling it on another browser replaces
 the previous subscription. Browser push does not guarantee delivery when the

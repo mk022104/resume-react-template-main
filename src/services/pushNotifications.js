@@ -7,7 +7,7 @@ const readJsonResponse = async (response) => {
   } catch (error) {
     throw new Error(
       responseText.trim().toLowerCase().startsWith('<!doctype')
-        ? 'The /api/push function was not reached. Deploy with Netlify Functions enabled.'
+        ? 'The /api/push function was not reached. Verify the serverless API deployment.'
         : 'The push notification server returned an invalid response.'
     );
   }
