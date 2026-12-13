@@ -1,5 +1,18 @@
 const PUSH_ENDPOINT = '/api/push';
 
+const readJsonResponse = async (response) => {
+  const responseText = await response.text();
+  try {
+    return JSON.parse(responseText);
+  } catch (error) {
+    throw new Error(
+      responseText.trim().toLowerCase().startsWith('<!doctype')
+        ? 'The /api/push function was not reached. Deploy with Netlify Functions enabled.'
+        : 'The push notification server returned an invalid response.'
+    );
+  }
+};
+
 const base64ToUint8Array = (value) => {
   const padding = '='.repeat((4 - (value.length % 4)) % 4);
   const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -20,7 +33,7 @@ export const enableAdminPush = async (token) => {
   if (permission !== 'granted') throw new Error('Notification permission was not granted.');
 
   const keyResponse = await fetch(PUSH_ENDPOINT);
-  const keyData = await keyResponse.json();
+  const keyData = await readJsonResponse(keyResponse);
   if (!keyResponse.ok || !keyData.publicKey) throw new Error(keyData.error || 'Could not load push configuration.');
 
   const registration = await navigator.serviceWorker.register('/push-sw.js');
@@ -36,7 +49,7 @@ export const enableAdminPush = async (token) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'subscribe', token, subscription }),
   });
-  const data = await response.json();
+  const data = await readJsonResponse(response);
   if (!response.ok) throw new Error(data.error || 'Could not save push subscription.');
   return data;
 };
