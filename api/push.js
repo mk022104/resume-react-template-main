@@ -1,12 +1,10 @@
-const webpush = require('web-push');
-const { Redis } = require('@upstash/redis');
-
 const SUBSCRIPTION_KEY = 'portfolio:push:admin';
 
 const json = (res, body, status = 200) =>
   res.status(status).json(body);
 
 const getRedis = () => {
+  const { Redis } = require('@upstash/redis');
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
@@ -15,18 +13,24 @@ const getRedis = () => {
   return new Redis({ url, token });
 };
 
-const configureWebPush = () => {
+const getVapidPublicKey = () => {
   const publicKey = process.env.PUSH_VAPID_PUBLIC_KEY;
   const privateKey = process.env.PUSH_VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) {
     throw new Error('Web Push VAPID keys are not configured.');
   }
+  return { publicKey, privateKey };
+};
+
+const configureWebPush = () => {
+  const { publicKey, privateKey } = getVapidPublicKey();
+  const webpush = require('web-push');
   webpush.setVapidDetails(
     process.env.PUSH_VAPID_SUBJECT || 'mailto:admin@example.com',
     publicKey,
     privateKey
   );
-  return publicKey;
+  return webpush;
 };
 
 module.exports = async function push(req, res) {
@@ -34,8 +38,10 @@ module.exports = async function push(req, res) {
   if (!['GET', 'POST'].includes(req.method)) return json(res, { error: 'Method not allowed.' }, 405);
 
   try {
-    const publicKey = configureWebPush();
-    if (req.method === 'GET') return json(res, { publicKey });
+    if (req.method === 'GET') {
+      const { publicKey } = getVapidPublicKey();
+      return json(res, { publicKey });
+    }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     if (!body || typeof body !== 'object') return json(res, { error: 'Request body must be valid JSON.' }, 400);
@@ -69,6 +75,7 @@ module.exports = async function push(req, res) {
           };
 
       try {
+        const webpush = configureWebPush();
         await webpush.sendNotification(subscription, JSON.stringify(notification));
         return json(res, { delivered: true });
       } catch (error) {
