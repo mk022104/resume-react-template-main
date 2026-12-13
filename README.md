@@ -125,24 +125,18 @@ location.reload();
 ## Admin browser push notifications
 
 The contact form can send a browser push notification to one subscribed admin
-browser when a visitor submission succeeds or fails. Visitors do not get
-subscribed. The subscription is stored in Netlify Blobs so it survives function
-restarts and deploys.
+browser when a visitor submission succeeds or fails through OneSignal. Visitors
+do not get subscribed. The subscription ID is stored in Netlify Blobs so it
+survives function restarts and deploys.
 
-1. Generate a VAPID key pair locally:
+1. Add these server-side environment variables from the OneSignal dashboard,
+   then redeploy:
 
-   ```bash
-   npx web-push generate-vapid-keys
-   ```
-
-2. Add these Netlify environment variables, then redeploy:
-
-   - `PUSH_VAPID_PUBLIC_KEY` — the generated public key
-   - `PUSH_VAPID_PRIVATE_KEY` — the generated private key; never expose this in React variables
-   - `PUSH_VAPID_SUBJECT` — an admin email such as `mailto:you@example.com`
+   - `ONESIGNAL_APP_ID` — your OneSignal Web app ID
+   - `ONESIGNAL_API_KEY` — your OneSignal REST API key; never expose it in React variables
    - `PUSH_SETUP_TOKEN` — a long random setup token; do not commit it
 
-3. On the browser/device where you want alerts, open `/contact?push-setup=1`,
+2. On the browser/device where you want alerts, open `/contact?push-setup=1`,
    enter `PUSH_SETUP_TOKEN`, and choose **Enable notifications**.
 
 For Vercel deployments, add a Redis/Upstash storage integration and make sure
