@@ -38,6 +38,39 @@ const getSafeImageUrl = (value) => {
   }
 };
 
+const RESULTS_PER_PAGE = 6;
+const CABIN_CLASS_LABELS = {
+  economy: 'Economy',
+  'premium economy': 'Premium Economy',
+  premiumeconomy: 'Premium Economy',
+  business: 'Business',
+  first: 'First class',
+};
+
+const getCabinClasses = (offer) => {
+  const classes = [
+    offer.cabin_class,
+    ...(Array.isArray(offer.cabin_classes) ? offer.cabin_classes : []),
+    ...(Array.isArray(offer.outbound?.legs)
+      ? offer.outbound.legs.map((leg) => leg.travel_class)
+      : []),
+    ...(Array.isArray(offer.return?.legs)
+      ? offer.return.legs.map((leg) => leg.travel_class)
+      : []),
+  ];
+
+  return [...new Set(classes.filter(Boolean).map((value) => {
+    const normalized = String(value).trim().toLowerCase().replace(/[-_]/g, ' ');
+    return CABIN_CLASS_LABELS[normalized] || CABIN_CLASS_LABELS[normalized.replace(/\s/g, '')] || value;
+  }))];
+};
+
+const sortOffersByPrice = (offers) => [...offers].sort((first, second) => {
+  const firstPrice = Number.isFinite(first.price) ? first.price : Number.POSITIVE_INFINITY;
+  const secondPrice = Number.isFinite(second.price) ? second.price : Number.POSITIVE_INFINITY;
+  return firstPrice - secondPrice;
+});
+
 const FlightSegment = ({ label, segment }) => {
   if (!segment) return null;
   const airportLabel = (name, code) => {
@@ -130,6 +163,7 @@ const FlightOfferCard = ({ offer }) => {
           currency: offer.currency,
         }).format(offer.price)
       : 'Price unavailable';
+  const cabinClasses = getCabinClasses(offer);
 
   return (
     <article className="flight-offer-card">
@@ -157,6 +191,11 @@ const FlightOfferCard = ({ offer }) => {
       <div className="flight-offer-badges">
         <span>{offer.is_direct ? 'Nonstop' : `${offer.stops ?? '—'} stop(s)`}</span>
         <span>{formatDuration(offer.total_duration_minutes)}</span>
+        {cabinClasses.length > 0 ? (
+          cabinClasses.map((cabinClass) => <span key={cabinClass}>{cabinClass}</span>)
+        ) : (
+          <span>Cabin class unavailable</span>
+        )}
         {offer.gate && <span>via {offer.gate}</span>}
       </div>
       <div className="flight-offer-itinerary">
@@ -288,6 +327,7 @@ const FlightDetails = () => {
   const [tripType, setTripType] = useState('round-trip');
   const [results, setResults] = useState([]);
   const [resultSummary, setResultSummary] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
   const [airportChoices, setAirportChoices] = useState([]);
   const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
@@ -325,6 +365,7 @@ const FlightDetails = () => {
     setAirportChoices([]);
     setResults([]);
     setResultSummary(null);
+    setCurrentPage(1);
 
     const search = {
       origin,
@@ -354,7 +395,7 @@ const FlightDetails = () => {
       if (!Array.isArray(data.results)) {
         throw new Error('SerpApi returned flight results in an unexpected format.');
       }
-      setResults(data.results);
+      setResults(sortOffersByPrice(data.results));
       setResultSummary(data);
       setStatus(data.results.length ? 'success' : 'empty');
       if (!data.results.length) {
@@ -371,6 +412,12 @@ const FlightDetails = () => {
       }
     }
   };
+
+  const totalPages = Math.ceil(results.length / RESULTS_PER_PAGE);
+  const visibleResults = results.slice(
+    (currentPage - 1) * RESULTS_PER_PAGE,
+    currentPage * RESULTS_PER_PAGE
+  );
 
   return (
     <main className="flight-details-page">
@@ -553,13 +600,34 @@ const FlightDetails = () => {
             <p className="flight-validity">{resultSummary.validity}</p>
           )}
           <div className="flight-results-grid">
-            {results.map((offer, index) => (
+            {visibleResults.map((offer, index) => (
               <FlightOfferCard
                 offer={offer}
-                key={`${offer.booking_url || offer.airline}-${index}`}
+                key={`${offer.booking_url || offer.airline}-${(currentPage - 1) * RESULTS_PER_PAGE + index}`}
               />
             ))}
           </div>
+          {totalPages > 1 && (
+            <nav className="flight-pagination" aria-label="Flight results pages">
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              >
+                Previous
+              </button>
+              <span>
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+              >
+                Next
+              </button>
+            </nav>
+          )}
         </section>
       )}
 

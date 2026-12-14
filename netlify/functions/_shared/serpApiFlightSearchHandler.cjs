@@ -171,12 +171,20 @@ const mapOption = (option, bookingUrl, tripType, departureDate, returnDate) => {
       legs.map((leg) => leg.flight_number).filter((flightNumber) => flightNumber)
     ),
   ];
+  const cabinClasses = [
+    ...new Set(
+      legs
+        .map((leg) => leg.travel_class)
+        .filter((travelClass) => typeof travelClass === 'string' && travelClass.trim())
+    ),
+  ];
 
   return {
     airline: airlineNames.length ? airlineNames.join(' · ') : 'Airline unavailable',
     airline_logo:
       option.airline_logo || legs.find((leg) => leg.airline_logo)?.airline_logo || '',
     flight_numbers: flightNumbers,
+    cabin_classes: cabinClasses,
     is_direct: legs.length === 1,
     stops: legs.length > 1 ? legs.length - 1 : 0,
     total_duration_minutes: Number(option.total_duration) || 0,

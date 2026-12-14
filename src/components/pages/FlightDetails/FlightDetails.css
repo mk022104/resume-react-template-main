@@ -461,6 +461,32 @@
   font-weight: 600;
 }
 
+.flight-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+  color: var(--theme-muted);
+  font-size: 0.75rem;
+}
+
+.flight-pagination button {
+  border: 1px solid var(--theme-border);
+  border-radius: 0.6rem;
+  background: var(--theme-bg);
+  padding: 0.5rem 0.75rem;
+  color: var(--theme-text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.flight-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .flight-offer-itinerary {
   display: grid;
   gap: 0.6rem;
