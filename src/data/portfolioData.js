@@ -58,6 +58,7 @@ export const portfolioData = {
     { title: 'Hotels', to: '/hotels' },
     { title: 'Restaurants', to: '/restaurants' },
     { title: 'News', to: '/news' },
+    { title: 'Stocks', to: '/stocks' },
   ],
   routeMetadata: {
     '/about': {
@@ -123,6 +124,11 @@ export const portfolioData = {
       title: 'World News | Madhukar Ganga',
       description:
         'Explore current world news by country and topic, powered by Google News RSS.',
+    },
+    '/stocks': {
+      title: 'Stock details | Madhukar Ganga',
+      description:
+        'View the latest stock market snapshot for a symbol using Alpaca market data.',
     },
   },
   about: {

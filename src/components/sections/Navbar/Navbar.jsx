@@ -20,6 +20,7 @@ import Rentals from '../../pages/Rentals/Rentals';
 import Hotels from '../../pages/Hotels/Hotels';
 import Restaurants from '../../pages/Restaurants/Restaurants';
 import News from '../../pages/News/News';
+import Stocks from '../../../pages/Stocks/Stocks';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -82,7 +83,11 @@ const RouteMetadata = () => {
 
 const Navbar = () => {
   const { navigation } = usePortfolioData();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const showStocksNavigation = pathname === '/stocks' || new URLSearchParams(search).has('stocks');
+  const visibleNavigation = navigation.filter(
+    (item) => item.to !== '/stocks' || showStocksNavigation
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const menuButtonRef = useRef(null);
@@ -157,7 +162,7 @@ const Navbar = () => {
             isMenuOpen ? 'primary-nav-list--open' : ''
           }`}
         >
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <LinkItem
               item={item}
               key={item.to}
@@ -175,9 +180,13 @@ const Navbar = () => {
         className="main-content overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-900/5"
       >
         <Switch>
-          <Route exact path="/">
-            <Redirect to="/about" />
-          </Route>
+          <Route
+            exact
+            path="/"
+            render={({ location: routeLocation }) => (
+              <Redirect to={{ pathname: '/about', search: routeLocation.search }} />
+            )}
+          />
           <Route exact path="/about" component={About} />
           <Route exact path="/services" component={Service} />
           <Route exact path="/portfolio" component={Portfolio} />
@@ -191,6 +200,7 @@ const Navbar = () => {
           <Route exact path="/hotels" component={Hotels} />
           <Route exact path="/restaurants" component={Restaurants} />
           <Route exact path="/news" component={News} />
+          <Route exact path="/stocks" component={Stocks} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>

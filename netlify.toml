@@ -8,6 +8,15 @@
   publish = "build"
   functions = "netlify/functions"
 
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
 [[redirects]]
   from = "/api/news"
   to = "/.netlify/functions/news"
@@ -35,6 +44,12 @@
 [[redirects]]
   from = "/api/push"
   to = "/.netlify/functions/push"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/stocks"
+  to = "/.netlify/functions/stocks"
   status = 200
   force = true
 

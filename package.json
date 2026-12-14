@@ -52,6 +52,7 @@
     "generate:vapid": "node generate-vapid.js",
     "lint": "eslint src --ext .js,.jsx",
     "lint:components": "eslint src/components --ext .js,.jsx",
+    "security:scan": "node scripts/security-scan.js",
     "prepare": "husky",
     "eject": "react-scripts eject",
     "netlify:dev": "npm start"
