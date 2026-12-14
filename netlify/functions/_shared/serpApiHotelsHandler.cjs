@@ -64,6 +64,10 @@ const handleSerpApiRequest = async ({ method, body, signal }) => {
   url.searchParams.set('rooms', String(Math.max(1, Math.min(9, Number(body?.rooms) || 1))));
   url.searchParams.set('currency', currency);
   url.searchParams.set('api_key', apiKey);
+  const nextPageToken = body?.next_page_token || body?.page_token;
+  if (typeof nextPageToken === 'string' && nextPageToken.trim()) {
+    url.searchParams.set('next_page_token', nextPageToken);
+  }
 
   try {
     const response = await fetch(url, { signal });
@@ -81,6 +85,7 @@ const handleSerpApiRequest = async ({ method, body, signal }) => {
         location: { address: location },
         totalResults: allHotels.length,
         next_offset: null,
+        next_page_token: data?.serpapi_pagination?.next_page_token || null,
       },
     };
   } catch (error) {

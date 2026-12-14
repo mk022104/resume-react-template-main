@@ -38,6 +38,11 @@ const getHotels = (response) => {
 
 const getNextOffset = (response) => {
   const payload = getPayload(response);
+  const token =
+    payload?.next_page_token ||
+    payload?.nextPageToken ||
+    payload?.serpapi_pagination?.next_page_token;
+  if (typeof token === 'string' && token) return token;
   const value = payload?.next_offset ?? payload?.nextOffset;
   return Number.isInteger(value) && value >= 0 ? value : null;
 };
@@ -442,10 +447,9 @@ const Hotels = () => {
     setLoading(!append);
     setLoadingMore(append);
     try {
-      const response = await searchHotels(
-        { ...arguments_, offset },
-        controller.signal
-      );
+      const requestArguments = { ...arguments_, offset };
+      if (typeof offset === 'string') requestArguments.next_page_token = offset;
+      const response = await searchHotels(requestArguments, controller.signal);
       if (requestId !== requestIdRef.current) return;
       const page = getHotels(response);
       setHotels((current) => (append ? [...current, ...page] : page));
