@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
-import { getStockSnapshot } from '../../services/stocksApi';
+import { getStockBars, getStockSnapshot } from '../../services/stocksApi';
 import './Stocks.css';
 
 const formatNumber = (value, digits = 2) => (
@@ -41,15 +41,55 @@ const STOCK_SUGGESTIONS = [
 ].map(([symbol, name]) => ({ symbol, name }));
 const DEFAULT_STOCK_SYMBOL = 'AAPL';
 
+const StockChart = ({ bars }) => {
+  if (!bars.length) return <p className="stocks-message">No historical bars are available for this range.</p>;
+  const width = 760;
+  const height = 260;
+  const padding = 24;
+  const prices = bars.map((bar) => bar.close);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const spread = max - min || 1;
+  const points = bars.map((bar, index) => {
+    const x = padding + (index / Math.max(1, bars.length - 1)) * (width - padding * 2);
+    const y = height - padding - ((bar.close - min) / spread) * (height - padding * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+
+  return (
+    <div className="stock-chart-wrap">
+      <svg
+        aria-label="Stock closing price chart"
+        className="stock-chart"
+        role="img"
+        viewBox={`0 0 ${width} ${height}`}
+      >
+        <polyline fill="none" points={points} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="stock-chart-labels">
+        <span>{bars[0].timestamp?.slice(0, 10) || 'Start'}</span>
+        <strong>${formatNumber(prices[prices.length - 1])}</strong>
+        <span>{bars[bars.length - 1].timestamp?.slice(0, 10) || 'Latest'}</span>
+      </div>
+    </div>
+  );
+};
+
 const Stocks = () => {
   const history = useHistory();
   const location = useLocation();
   const querySymbol = new URLSearchParams(location.search).get('symbol') || '';
+  const queryView = new URLSearchParams(location.search).get('view');
   const requestedSymbol = querySymbol || DEFAULT_STOCK_SYMBOL;
   const [input, setInput] = useState(requestedSymbol.toUpperCase());
   const [stock, setStock] = useState(null);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState(queryView === 'charts' ? 'charts' : 'overview');
+  const [chartRange, setChartRange] = useState('1M');
+  const [bars, setBars] = useState([]);
+  const [chartStatus, setChartStatus] = useState('idle');
+  const [chartError, setChartError] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
   const requestController = useRef(null);
@@ -86,6 +126,32 @@ const Stocks = () => {
     return () => controller.abort();
   }, [requestedSymbol]);
 
+  useEffect(() => {
+    setActiveTab(queryView === 'charts' ? 'charts' : 'overview');
+  }, [queryView]);
+
+  useEffect(() => {
+    if (activeTab !== 'charts') return undefined;
+    const controller = new AbortController();
+    setChartStatus('loading');
+    setChartError('');
+    getStockBars(requestedSymbol, chartRange, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setBars(data.bars || []);
+          setChartStatus('success');
+        }
+      })
+      .catch((requestError) => {
+        if (requestError.name !== 'AbortError' && !controller.signal.aborted) {
+          setBars([]);
+          setChartError(requestError.message);
+          setChartStatus('error');
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab, chartRange, requestedSymbol]);
+
   const handleSubmit = (event) => {
     event.preventDefault();
     const symbol = input.trim().toUpperCase();
@@ -98,6 +164,13 @@ const Stocks = () => {
     setInput(suggestion.symbol);
     setIsSuggestionsOpen(false);
     history.push(`/stocks?symbol=${encodeURIComponent(suggestion.symbol)}`);
+  };
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    const params = new URLSearchParams(location.search);
+    params.set('view', tab === 'charts' ? 'charts' : 'overview');
+    history.replace(`/stocks?${params.toString()}`);
   };
 
   const handleInputKeyDown = (event) => {
@@ -179,9 +252,7 @@ const Stocks = () => {
 
       {status === 'loading' && <p className="stocks-message" role="status">Loading stock data…</p>}
       {status === 'error' && <p className="stocks-message stocks-message--error" role="alert">{error}</p>}
-      {status === 'idle' && (
-        <p className="stocks-message" role="status">Enter a stock symbol to view its latest details.</p>
-      )}
+      {status === 'idle' && <p className="stocks-message" role="status">Enter a stock symbol to view its latest details.</p>}
 
       {status === 'success' && stock && (
         <section className="stock-result" aria-live="polite">
@@ -197,15 +268,38 @@ const Stocks = () => {
               </span>
             </div>
           </div>
-          <dl className="stock-data-grid">
-            <div><dt>Bid</dt><dd>{formatCurrency(stock.latestQuote?.bidPrice)}</dd></div>
-            <div><dt>Ask</dt><dd>{formatCurrency(stock.latestQuote?.askPrice)}</dd></div>
-            <div><dt>Day open</dt><dd>{formatCurrency(stock.dailyBar?.open)}</dd></div>
-            <div><dt>Day high</dt><dd>{formatCurrency(stock.dailyBar?.high)}</dd></div>
-            <div><dt>Day low</dt><dd>{formatCurrency(stock.dailyBar?.low)}</dd></div>
-            <div><dt>Volume</dt><dd>{formatNumber(stock.dailyBar?.volume, 0)}</dd></div>
-          </dl>
-          <p className="stock-updated">Updated {formatTimestamp(stock.fetchedAt)} · Alpaca {stock.feed} feed</p>
+          <div className="stock-tabs" role="tablist" aria-label="Stock sections">
+            <button aria-selected={activeTab === 'overview'} onClick={() => selectTab('overview')} role="tab" type="button">Overview</button>
+            <button aria-selected={activeTab === 'charts'} onClick={() => selectTab('charts')} role="tab" type="button">Charts</button>
+          </div>
+          {activeTab === 'overview' ? (
+            <>
+              <dl className="stock-data-grid">
+                <div><dt>Bid</dt><dd>{formatCurrency(stock.latestQuote?.bidPrice)}</dd></div>
+                <div><dt>Ask</dt><dd>{formatCurrency(stock.latestQuote?.askPrice)}</dd></div>
+                <div><dt>Day open</dt><dd>{formatCurrency(stock.dailyBar?.open)}</dd></div>
+                <div><dt>Day high</dt><dd>{formatCurrency(stock.dailyBar?.high)}</dd></div>
+                <div><dt>Day low</dt><dd>{formatCurrency(stock.dailyBar?.low)}</dd></div>
+                <div><dt>Volume</dt><dd>{formatNumber(stock.dailyBar?.volume, 0)}</dd></div>
+              </dl>
+              <p className="stock-updated">Updated {formatTimestamp(stock.fetchedAt)} · Alpaca {stock.feed} feed</p>
+            </>
+          ) : (
+            <div className="stock-chart-panel" role="tabpanel">
+              <div className="stock-chart-toolbar">
+                <span>Daily closing prices</span>
+                <label htmlFor="stock-chart-range">Range</label>
+                <select id="stock-chart-range" onChange={(event) => setChartRange(event.target.value)} value={chartRange}>
+                  <option value="1M">1 month</option>
+                  <option value="3M">3 months</option>
+                  <option value="1Y">1 year</option>
+                </select>
+              </div>
+              {chartStatus === 'loading' && <p className="stocks-message" role="status">Loading chart data…</p>}
+              {chartStatus === 'error' && <p className="stocks-message stocks-message--error" role="alert">{chartError}</p>}
+              {chartStatus === 'success' && <StockChart bars={bars} />}
+            </div>
+          )}
         </section>
       )}
     </main>

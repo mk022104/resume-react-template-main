@@ -61,6 +61,46 @@ const normalizeSnapshot = (symbol, data) => {
   };
 };
 
+const RANGE_CONFIG = {
+  '1M': 35,
+  '3M': 100,
+  '1Y': 370,
+};
+
+const getHistoricalBars = async (symbol, range, apiKey, secretKey) => {
+  const days = RANGE_CONFIG[range] || RANGE_CONFIG['1M'];
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - days);
+  const url = new URL(`${ALPACA_DATA_URL}/${encodeURIComponent(symbol)}/bars`);
+  url.searchParams.set('timeframe', '1Day');
+  url.searchParams.set('start', start.toISOString());
+  url.searchParams.set('limit', '500');
+  url.searchParams.set('feed', process.env.ALPACA_DATA_FEED || 'iex');
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'application/json',
+      'APCA-API-KEY-ID': apiKey,
+      'APCA-API-SECRET-KEY': secretKey,
+    },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(response.status === 429
+      ? 'Alpaca rate limit reached. Please try again shortly.'
+      : 'Alpaca historical stock data could not be loaded.');
+    error.status = response.status;
+    throw error;
+  }
+  return {
+    symbol,
+    range,
+    bars: Array.isArray(data?.bars)
+      ? data.bars.map((bar) => normalizeBar(bar)).filter((bar) => bar?.close !== null)
+      : [],
+    feed: process.env.ALPACA_DATA_FEED || 'iex',
+  };
+};
+
 const handleAlpacaStockRequest = async ({ method, query, body }) => {
   if (method !== 'GET' && method !== 'POST') return jsonError(405, 'Method not allowed.');
 
@@ -80,6 +120,16 @@ const handleAlpacaStockRequest = async ({ method, query, body }) => {
   const symbol = normalizeSymbol(requestedSymbol);
   if (!SYMBOL_PATTERN.test(symbol)) {
     return jsonError(400, 'Enter a valid stock symbol, such as AAPL or TSLA.');
+  }
+
+  const view = method === 'GET' ? query?.view : body?.view;
+  if (view === 'bars') {
+    const range = RANGE_CONFIG[query?.range] ? query.range : '1M';
+    try {
+      return { status: 200, body: await getHistoricalBars(symbol, range, apiKey, secretKey) };
+    } catch (error) {
+      return jsonError(error.status === 429 ? 429 : 502, error.message);
+    }
   }
 
   const url = new URL(`${ALPACA_DATA_URL}/${encodeURIComponent(symbol)}/snapshot`);
