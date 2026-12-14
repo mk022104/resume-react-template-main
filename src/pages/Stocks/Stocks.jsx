@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
-import { getStockBars, getStockSnapshot } from '../../services/stocksApi';
+import { getMarketMovers, getStockBars, getStockSnapshot } from '../../services/stocksApi';
 import './Stocks.css';
 
 const formatNumber = (value, digits = 2) => (
@@ -75,6 +75,28 @@ const StockChart = ({ bars }) => {
   );
 };
 
+const MoverList = ({ title, items, valueKey = 'percent_change', volume = false }) => (
+  <section className="stock-mover-list">
+    <h3>{title}</h3>
+    {items.length ? (
+      <ol>
+        {items.map((item) => (
+          <li key={item.symbol}>
+            <strong>{item.symbol}</strong>
+            {volume ? (
+              <span>{formatNumber(item.volume, 0)} volume</span>
+            ) : (
+              <span>
+                {formatCurrency(item.price)} · {item[valueKey] > 0 ? '+' : ''}{formatNumber(item[valueKey])}%
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    ) : <p>No market data available.</p>}
+  </section>
+);
+
 const Stocks = () => {
   const history = useHistory();
   const location = useLocation();
@@ -85,11 +107,16 @@ const Stocks = () => {
   const [stock, setStock] = useState(null);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState(queryView === 'charts' ? 'charts' : 'overview');
+  const [activeTab, setActiveTab] = useState(
+    ['charts', 'movers'].includes(queryView) ? queryView : 'overview'
+  );
   const [chartRange, setChartRange] = useState('1M');
   const [bars, setBars] = useState([]);
   const [chartStatus, setChartStatus] = useState('idle');
   const [chartError, setChartError] = useState('');
+  const [movers, setMovers] = useState(null);
+  const [moversStatus, setMoversStatus] = useState('idle');
+  const [moversError, setMoversError] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
   const requestController = useRef(null);
@@ -127,7 +154,7 @@ const Stocks = () => {
   }, [requestedSymbol]);
 
   useEffect(() => {
-    setActiveTab(queryView === 'charts' ? 'charts' : 'overview');
+    setActiveTab(['charts', 'movers'].includes(queryView) ? queryView : 'overview');
   }, [queryView]);
 
   useEffect(() => {
@@ -152,6 +179,28 @@ const Stocks = () => {
     return () => controller.abort();
   }, [activeTab, chartRange, requestedSymbol]);
 
+  useEffect(() => {
+    if (activeTab !== 'movers') return undefined;
+    const controller = new AbortController();
+    setMoversStatus('loading');
+    setMoversError('');
+    getMarketMovers({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setMovers(data);
+          setMoversStatus('success');
+        }
+      })
+      .catch((requestError) => {
+        if (requestError.name !== 'AbortError' && !controller.signal.aborted) {
+          setMovers(null);
+          setMoversError(requestError.message);
+          setMoversStatus('error');
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab]);
+
   const handleSubmit = (event) => {
     event.preventDefault();
     const symbol = input.trim().toUpperCase();
@@ -169,7 +218,7 @@ const Stocks = () => {
   const selectTab = (tab) => {
     setActiveTab(tab);
     const params = new URLSearchParams(location.search);
-    params.set('view', tab === 'charts' ? 'charts' : 'overview');
+    params.set('view', tab);
     history.replace(`/stocks?${params.toString()}`);
   };
 
@@ -271,6 +320,7 @@ const Stocks = () => {
           <div className="stock-tabs" role="tablist" aria-label="Stock sections">
             <button aria-selected={activeTab === 'overview'} onClick={() => selectTab('overview')} role="tab" type="button">Overview</button>
             <button aria-selected={activeTab === 'charts'} onClick={() => selectTab('charts')} role="tab" type="button">Charts</button>
+            <button aria-selected={activeTab === 'movers'} onClick={() => selectTab('movers')} role="tab" type="button">Market movers</button>
           </div>
           {activeTab === 'overview' ? (
             <>
@@ -284,7 +334,7 @@ const Stocks = () => {
               </dl>
               <p className="stock-updated">Updated {formatTimestamp(stock.fetchedAt)} · Alpaca {stock.feed} feed</p>
             </>
-          ) : (
+          ) : activeTab === 'charts' ? (
             <div className="stock-chart-panel" role="tabpanel">
               <div className="stock-chart-toolbar">
                 <span>Daily closing prices</span>
@@ -298,6 +348,21 @@ const Stocks = () => {
               {chartStatus === 'loading' && <p className="stocks-message" role="status">Loading chart data…</p>}
               {chartStatus === 'error' && <p className="stocks-message stocks-message--error" role="alert">{chartError}</p>}
               {chartStatus === 'success' && <StockChart bars={bars} />}
+            </div>
+          ) : (
+            <div className="stock-movers-panel" role="tabpanel">
+              {moversStatus === 'loading' && <p className="stocks-message" role="status">Loading market movers…</p>}
+              {moversStatus === 'error' && <p className="stocks-message stocks-message--error" role="alert">{moversError}</p>}
+              {moversStatus === 'success' && movers && (
+                <>
+                  <div className="stock-mover-grid">
+                    <MoverList title="Top gainers" items={movers.gainers} />
+                    <MoverList title="Top losers" items={movers.losers} />
+                    <MoverList title="Most active" items={movers.mostActives} volume />
+                  </div>
+                  <p className="stock-updated">Market data updated {formatTimestamp(movers.lastUpdated)}.</p>
+                </>
+              )}
             </div>
           )}
         </section>
