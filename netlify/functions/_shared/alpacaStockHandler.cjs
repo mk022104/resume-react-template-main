@@ -1,4 +1,5 @@
 const ALPACA_DATA_URL = 'https://data.alpaca.markets/v2/stocks';
+const ALPACA_SCREENER_URL = 'https://data.alpaca.markets/v1beta1/screener/stocks';
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 
 const jsonError = (status, error) => ({ status, body: { error } });
@@ -101,6 +102,36 @@ const getHistoricalBars = async (symbol, range, apiKey, secretKey) => {
   };
 };
 
+const getMarketMovers = async (apiKey, secretKey) => {
+  const headers = {
+    Accept: 'application/json',
+    'APCA-API-KEY-ID': apiKey,
+    'APCA-API-SECRET-KEY': secretKey,
+  };
+  const [moversResponse, activeResponse] = await Promise.all([
+    fetch(`${ALPACA_SCREENER_URL}/movers?top=10`, { headers }),
+    fetch(`${ALPACA_SCREENER_URL}/most-actives?by=volume&top=10`, { headers }),
+  ]);
+  const [movers, active] = await Promise.all([
+    moversResponse.json().catch(() => null),
+    activeResponse.json().catch(() => null),
+  ]);
+  if (!moversResponse.ok || !activeResponse.ok) {
+    const status = [moversResponse.status, activeResponse.status].includes(429) ? 429 : 502;
+    throw Object.assign(new Error(
+      status === 429
+        ? 'Alpaca rate limit reached. Please try again shortly.'
+        : 'Alpaca market movers could not be loaded.'
+    ), { status });
+  }
+  return {
+    gainers: Array.isArray(movers?.gainers) ? movers.gainers : [],
+    losers: Array.isArray(movers?.losers) ? movers.losers : [],
+    mostActives: Array.isArray(active?.most_actives) ? active.most_actives : [],
+    lastUpdated: movers?.last_updated || active?.last_updated || null,
+  };
+};
+
 const handleAlpacaStockRequest = async ({ method, query, body }) => {
   if (method !== 'GET' && method !== 'POST') return jsonError(405, 'Method not allowed.');
 
@@ -117,12 +148,19 @@ const handleAlpacaStockRequest = async ({ method, query, body }) => {
           try { return JSON.parse(body)?.symbol; } catch (error) { return ''; }
         })()
       : body?.symbol;
+  const view = method === 'GET' ? query?.view : body?.view;
+  if (view === 'movers') {
+    try {
+      return { status: 200, body: await getMarketMovers(apiKey, secretKey) };
+    } catch (error) {
+      return jsonError(error.status === 429 ? 429 : 502, error.message);
+    }
+  }
   const symbol = normalizeSymbol(requestedSymbol);
   if (!SYMBOL_PATTERN.test(symbol)) {
     return jsonError(400, 'Enter a valid stock symbol, such as AAPL or TSLA.');
   }
 
-  const view = method === 'GET' ? query?.view : body?.view;
   if (view === 'bars') {
     const range = RANGE_CONFIG[query?.range] ? query.range : '1M';
     try {

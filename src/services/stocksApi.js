@@ -19,3 +19,10 @@ export const getStockBars = async (symbol, range = '1M', { signal } = {}) => {
   if (!response.ok) throw new Error(data?.error || 'Stock chart data could not be loaded.');
   return data;
 };
+
+export const getMarketMovers = async ({ signal } = {}) => {
+  const response = await fetch('/api/stocks?view=movers', { signal });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Market movers could not be loaded.');
+  return data;
+};
