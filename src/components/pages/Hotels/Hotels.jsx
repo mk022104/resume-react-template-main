@@ -33,7 +33,7 @@ const getHotels = (response) => {
     payload?.items ||
     payload?.data?.hotels;
   if (Array.isArray(hotels)) return hotels;
-  throw new Error('Hotelbeds returned an unexpected hotel search response.');
+  throw new Error('SerpApi returned an unexpected hotel search response.');
 };
 
 const getNextOffset = (response) => {
@@ -221,6 +221,7 @@ const HotelCard = ({ hotel, search }) => {
     hotel?.photos || hotel?.photo || hotel?.image || hotel?.images
   );
   const bookingUrl = getSecureUrl(hotel?.url);
+  const supportsRoomDetails = hotel?.source !== 'serpapi';
   const price = getPriceText(
     getNightlyPrice(hotel),
     hotel?.currency || search?.currency
@@ -252,11 +253,11 @@ const HotelCard = ({ hotel, search }) => {
             ) : null}
           </div>
           <div className="hotel-card-rating">
-            {hotel?.guest_rating !== undefined ? (
+            {hotel?.guest_rating != null ? (
               <span>Guest rating {hotel.guest_rating}/10</span>
             ) : hotel?.rating !== undefined ? (
               <span>Rating {hotel.rating}</span>
-            ) : hotel?.star_rating !== undefined ? (
+            ) : hotel?.star_rating != null ? (
               <span>{hotel.star_rating} stars</span>
             ) : null}
           </div>
@@ -279,12 +280,14 @@ const HotelCard = ({ hotel, search }) => {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                View on Hotelbeds
+                View deal
               </a>
             ) : null}
-            <button type="button" onClick={toggleDetails} disabled={!hotelId}>
-              {isExpanded ? 'Hide details and rooms' : 'Details and room offers'}
-            </button>
+            {supportsRoomDetails ? (
+              <button type="button" onClick={toggleDetails} disabled={!hotelId}>
+                {isExpanded ? 'Hide details and rooms' : 'Details and room offers'}
+              </button>
+            ) : null}
           </div>
         </div>
         {isExpanded ? (
@@ -506,7 +509,7 @@ const Hotels = () => {
   return (
     <section className="hotels-page" aria-labelledby="hotels-title">
       <header className="hotels-heading">
-        <p className="hotels-eyebrow">Hotelbeds hotel search</p>
+        <p className="hotels-eyebrow">Google Hotels via SerpApi</p>
         <h1 id="hotels-title">Find your next hotel</h1>
         <p className="hotels-subtitle">
           Search worldwide stays or hotels within 10 miles of your browser location.
@@ -629,7 +632,7 @@ const Hotels = () => {
       ) : null}
       {loading ? (
         <p className="hotel-status" role="status">
-            Searching Hotelbeds for available hotels…
+            Searching Google Hotels for available stays…
         </p>
       ) : null}
       {hasSearched && !loading && !errorMessage && hotels.length === 0 ? (

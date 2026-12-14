@@ -113,7 +113,7 @@ export const portfolioData = {
     '/hotels': {
       title: 'Hotel search | Madhukar Ganga',
       description:
-        'Search worldwide hotels or hotels within 10 miles of your browser location through Hotelbeds.',
+        'Compare worldwide stays with live Google Hotels results powered by SerpApi.',
     },
     '/restaurants': {
       title: 'Restaurants near you | Madhukar Ganga',

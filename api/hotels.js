@@ -1,7 +1,7 @@
-const handleHotelbedsRequest = require('../netlify/functions/_shared/hotelbedsHandler.cjs');
+const handleSerpApiRequest = require('../netlify/functions/_shared/serpApiHotelsHandler.cjs');
 
 module.exports = async function hotels(req, res) {
-  const result = await handleHotelbedsRequest({
+  const result = await handleSerpApiRequest({
     method: req.method,
     body: req.body,
   });

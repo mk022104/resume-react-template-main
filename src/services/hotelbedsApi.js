@@ -7,7 +7,7 @@ export const searchHotels = async (arguments_, signal) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.error || 'Hotelbeds hotel search failed.');
+    throw new Error(data?.error || 'SerpApi hotel search failed.');
   }
   return data;
 };

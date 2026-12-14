@@ -1,8 +1,8 @@
-import handleHotelbedsRequest from './_shared/hotelbedsHandler.cjs';
+import handleSerpApiRequest from './_shared/serpApiHotelsHandler.cjs';
 
 export default async (request) => {
   const body = request.method === 'POST' ? await request.json() : undefined;
-  const result = await handleHotelbedsRequest({
+  const result = await handleSerpApiRequest({
     method: request.method,
     body,
     signal: request.signal,

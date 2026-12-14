@@ -92,7 +92,7 @@ describe('Hotels page', () => {
       offset: 0,
     });
     expect(
-      screen.getByRole('link', { name: 'View on Hotelbeds' })
+      screen.getByRole('link', { name: 'View deal' })
     ).toHaveAttribute('href', 'https://pilotplans.com/hotels/hotel-1');
 
     fireEvent.click(
