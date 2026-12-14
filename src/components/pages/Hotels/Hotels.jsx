@@ -402,6 +402,8 @@ const Hotels = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [coordinates, setCoordinates] = useState(null);
   const [locationStatus, setLocationStatus] = useState('');
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const searchRef = useRef(null);
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -410,6 +412,41 @@ const Hotels = () => {
     () => () => controllerRef.current?.abort(),
     []
   );
+
+  useEffect(() => {
+    const query = form.location.trim();
+    if (query.length < 3) {
+      setLocationSuggestions([]);
+      setSuggestionsLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSuggestionsLoading(true);
+      try {
+        const response = await fetch(
+          `/api/hotel-location-suggestions?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal }
+        );
+        const data = await response.json().catch(() => null);
+        if (response.ok && Array.isArray(data?.suggestions)) {
+          setLocationSuggestions(data.suggestions);
+        } else {
+          setLocationSuggestions([]);
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') setLocationSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setSuggestionsLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.location]);
 
   const updateForm = (event) => {
     const { name, value } = event.target;
@@ -550,7 +587,41 @@ const Hotels = () => {
               onChange={updateForm}
               autoComplete="street-address"
               placeholder="Optional neighborhood or place"
+              aria-autocomplete="list"
+              aria-controls="hotel-location-suggestions"
             />
+            {suggestionsLoading ? (
+              <span className="hotels-field-hint" role="status">
+                Finding matching addresses…
+              </span>
+            ) : null}
+            {locationSuggestions.length ? (
+              <div
+                id="hotel-location-suggestions"
+                className="hotels-location-suggestions"
+                role="listbox"
+                aria-label="Matching addresses"
+              >
+                {locationSuggestions.map((suggestion) => (
+                  <button
+                    key={`${suggestion.displayName}-${suggestion.latitude}`}
+                    type="button"
+                    role="option"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setForm((current) => ({
+                        ...current,
+                        location: suggestion.displayName,
+                      }));
+                      setCoordinates(null);
+                      setLocationSuggestions([]);
+                    }}
+                  >
+                    {suggestion.displayName}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <button
               className="hotels-location-button"
               type="button"
