@@ -710,7 +710,7 @@ export async function getAssistantReply(question) {
   const specific = getSpecificFieldReply(trimmed);
   if (specific) return specific;
 
-  // 1) Real AI (Netlify Gateway or REACT_APP_GEMINI_API_KEY)
+  // 1) Real AI (Netlify Gateway, SerpApi Gemini fallback, or local direct fallback)
   try {
     const { askChatGPTStyle } = await import('./askAI');
     const aiReply = await askChatGPTStyle(trimmed);
@@ -728,11 +728,10 @@ export async function getAssistantReply(question) {
   if (wiki) return wiki;
 
   return (
-    'AI is not connected yet.\n\n' +
-    '1) Open https://aistudio.google.com/apikey and create a free API key\n' +
-    '2) Paste it in .env.local as:\n' +
-    '   REACT_APP_GEMINI_API_KEY=paste_key_here\n' +
-    '3) Restart npm start\n\n' +
+    'AI service is not connected yet.\n\n' +
+    'Configure one server-side option and restart the app:\n' +
+    '• Enable Netlify AI for /api/chat, or\n' +
+    '• Add SERPAPI_GEMINI_API_KEY to .env for the SerpApi Google Gemini fallback.\n\n' +
     'Until then I can still answer Madhukar resume questions (skills, jobs, education, contact).'
   );
 }

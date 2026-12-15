@@ -157,6 +157,6 @@ describe('portfolio knowledge replies', () => {
     global.fetch = jest.fn().mockResolvedValue(response([null, []]));
     await expect(
       getAssistantReply('What is an unknown topic?')
-    ).resolves.toContain('AI is not connected yet.');
+    ).resolves.toContain('AI service is not connected yet.');
   });
 });
