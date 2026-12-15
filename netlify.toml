@@ -1,7 +1,7 @@
   [dev]
-  command = "PORT=3002 npm run start:app"
-  targetPort = 3002
-  port = 8888
+  command = "PORT=3003 npm run start:app"
+  targetPort = 3003
+  port = 8899
 
 [build]
   command = "npm run build"

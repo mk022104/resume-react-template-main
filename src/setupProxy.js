@@ -2,7 +2,7 @@ const proxy = require('http-proxy-middleware');
 
 module.exports = (app) => {
   const target =
-    process.env.NETLIFY_DEV_PROXY_TARGET || 'http://localhost:8888';
+    process.env.NETLIFY_DEV_PROXY_TARGET || 'http://localhost:8899';
 
   app.use(
     '/api',
