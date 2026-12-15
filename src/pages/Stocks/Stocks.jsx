@@ -15,6 +15,10 @@ const formatCurrency = (value) => (
     : 'Price unavailable'
 );
 
+const formatPercent = (value) => (
+  Number.isFinite(value) ? `${value > 0 ? '+' : ''}${formatNumber(value)}%` : '—'
+);
+
 const formatTimestamp = (value) => {
   if (!value) return 'Unavailable';
   const date = new Date(value);
@@ -75,7 +79,7 @@ const StockChart = ({ bars }) => {
   );
 };
 
-const MoverList = ({ title, items, valueKey = 'percent_change', volume = false }) => (
+const MoverList = ({ title, items = [], valueKey = 'percent_change', volume = false }) => (
   <section className="stock-mover-list">
     <h3>{title}</h3>
     {items.length ? (
@@ -98,10 +102,12 @@ const MoverList = ({ title, items, valueKey = 'percent_change', volume = false }
 );
 
 const FinanceDetails = ({ stock }) => {
-  const stats = stock.knowledgeGraph?.key_stats?.stats || [];
-  const about = stock.knowledgeGraph?.about || [];
-  const financials = stock.financials || [];
-  const news = stock.newsResults || [];
+  const stats = Array.isArray(stock.knowledgeGraph?.key_stats?.stats)
+    ? stock.knowledgeGraph.key_stats.stats
+    : [];
+  const about = Array.isArray(stock.knowledgeGraph?.about) ? stock.knowledgeGraph.about : [];
+  const financials = Array.isArray(stock.financials) ? stock.financials : [];
+  const news = Array.isArray(stock.newsResults) ? stock.newsResults : [];
 
   return (
     <div className="stock-finance-details">
@@ -117,7 +123,7 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section" key={section.title}>
           <div className="stock-section-heading"><p className="stocks-eyebrow">Company profile</p><h3>{section.title}</h3></div>
           {section.description?.snippet && <p className="stock-about">{section.description.snippet}</p>}
-          {section.info?.length > 0 && (
+          {Array.isArray(section.info) && section.info.length > 0 && (
             <dl className="stock-data-grid stock-data-grid--details">
               {section.info.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value || '—'}</dd></div>)}
             </dl>
@@ -128,10 +134,10 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section" key={statement.title}>
           <div className="stock-section-heading"><p className="stocks-eyebrow">Financials</p><h3>{statement.title}</h3></div>
           <div className="stock-financials">
-            {(statement.results || []).map((period) => (
+            {(Array.isArray(statement.results) ? statement.results : []).map((period) => (
               <div className="stock-financial-period" key={`${period.date}-${period.period_type}`}>
                 <strong>{period.date} · {period.period_type}</strong>
-                {(period.table || []).map((row) => <div className="stock-financial-row" key={row.title}><span>{row.title}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
+                {(Array.isArray(period.table) ? period.table : []).map((row) => <div className="stock-financial-row" key={row.title}><span>{row.title}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
               </div>
             ))}
           </div>
@@ -382,14 +388,14 @@ const Stocks = () => {
           {activeTab === 'overview' ? (
             <>
               <dl className="stock-data-grid">
-                <div><dt>Bid</dt><dd>{formatCurrency(stock.latestQuote?.bidPrice)}</dd></div>
-                <div><dt>Ask</dt><dd>{formatCurrency(stock.latestQuote?.askPrice)}</dd></div>
-                <div><dt>Day open</dt><dd>{formatCurrency(stock.dailyBar?.open)}</dd></div>
-                <div><dt>Day high</dt><dd>{formatCurrency(stock.dailyBar?.high)}</dd></div>
-                <div><dt>Day low</dt><dd>{formatCurrency(stock.dailyBar?.low)}</dd></div>
-                <div><dt>Volume</dt><dd>{formatNumber(stock.dailyBar?.volume, 0)}</dd></div>
+                <div><dt>Previous close</dt><dd>{formatCurrency(stock.previousClose)}</dd></div>
+                <div><dt>Change</dt><dd className={changeClass}>{formatCurrency(stock.change)} ({formatPercent(stock.changePercent)})</dd></div>
+                <div><dt>Currency</dt><dd>{stock.currency || 'USD'}</dd></div>
+                <div><dt>Exchange</dt><dd>{stock.exchange || '—'}</dd></div>
+                <div><dt>Market</dt><dd>{stock.market || '—'}</dd></div>
+                <div><dt>Data source</dt><dd>Google Finance</dd></div>
               </dl>
-              <p className="stock-updated">Updated {formatTimestamp(stock.updatedAt || stock.fetchedAt)} · SerpApi Google Finance</p>
+              <p className="stock-updated">Updated {formatTimestamp(stock.updatedAt || stock.fetchedAt)} · Delayed market data</p>
               <FinanceDetails stock={stock} />
             </>
           ) : activeTab === 'charts' ? (
@@ -414,9 +420,9 @@ const Stocks = () => {
               {moversStatus === 'success' && movers && (
                 <>
                   <div className="stock-mover-grid">
-                    <MoverList title="Top gainers" items={movers.gainers} />
-                    <MoverList title="Top losers" items={movers.losers} />
-                    <MoverList title="Most active" items={movers.mostActives} volume />
+                    <MoverList title="Top gainers" items={Array.isArray(movers.gainers) ? movers.gainers : []} />
+                    <MoverList title="Top losers" items={Array.isArray(movers.losers) ? movers.losers : []} />
+                    <MoverList title="Most active" items={Array.isArray(movers.mostActives) ? movers.mostActives : []} volume />
                   </div>
                   <p className="stock-updated">Market data updated {formatTimestamp(movers.lastUpdated)}.</p>
                 </>

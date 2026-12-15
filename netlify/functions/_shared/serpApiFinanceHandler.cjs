@@ -1,6 +1,6 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
-const WINDOWS = new Set(['1D', '5D', '1M', '6M', 'YTD', '1Y', '5Y', 'MAX']);
+const WINDOWS = new Set(['1D', '5D', '1M', '3M', '6M', 'YTD', '1Y', '5Y', 'MAX']);
 const NASDAQ_SYMBOLS = new Set([
   'AAPL',
   'AMZN',
@@ -63,6 +63,7 @@ const normalizeFinanceResponse = (data, symbol, window) => {
   const price = numberOrNull(summary.extracted_price ?? latestGraph?.close);
   const change = numberOrNull(movement.value);
   const changePercent = numberOrNull(movement.percentage);
+  const fetchedAt = new Date().toISOString();
 
   return {
     symbol: summary.stock || symbol,
@@ -82,12 +83,19 @@ const normalizeFinanceResponse = (data, symbol, window) => {
     newsResults: Array.isArray(data?.news_results) ? data.news_results : [],
     markets: data?.markets || {},
     discoverMore: Array.isArray(data?.discover_more) ? data.discover_more : [],
-    gainers: marketItems.filter((item) => numberOrNull(item.price_movement?.percentage) >= 0).map(toMover),
-    losers: marketItems.filter((item) => numberOrNull(item.price_movement?.percentage) < 0).map(toMover),
+    gainers: marketItems
+      .filter((item) => numberOrNull(item.price_movement?.percentage) > 0)
+      .sort((a, b) => numberOrNull(b.price_movement?.percentage) - numberOrNull(a.price_movement?.percentage))
+      .map(toMover),
+    losers: marketItems
+      .filter((item) => numberOrNull(item.price_movement?.percentage) < 0)
+      .sort((a, b) => numberOrNull(a.price_movement?.percentage) - numberOrNull(b.price_movement?.percentage))
+      .map(toMover),
     mostActives: marketItems.map(toMover),
     summary,
     window,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
+    lastUpdated: fetchedAt,
     source: 'serpapi-google-finance',
     previousClose: previousGraph?.close ?? null,
   };

@@ -15,7 +15,7 @@ export default async (request) => {
     status: result.status,
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'private, max-age=15',
+      'Cache-Control': 'public, max-age=15, s-maxage=30, stale-while-revalidate=60',
     },
   });
 };
