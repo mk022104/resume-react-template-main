@@ -748,6 +748,7 @@ const Hotels = () => {
                     key={`${suggestion.displayName}-${suggestion.latitude}`}
                     type="button"
                     role="option"
+                    aria-selected="false"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
                       setForm((current) => ({
