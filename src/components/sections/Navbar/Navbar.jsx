@@ -183,9 +183,21 @@ const Navbar = () => {
           <Route
             exact
             path="/"
-            render={({ location: routeLocation }) => (
-              <Redirect to={{ pathname: '/about', search: routeLocation.search }} />
-            )}
+            render={({ location: routeLocation }) => {
+              const routeSearch = new URLSearchParams(routeLocation.search);
+              const targetPath = routeSearch.has('stocks') ? '/stocks' : '/about';
+              routeSearch.delete('stocks');
+              const targetSearch = routeSearch.toString();
+
+              return (
+                <Redirect
+                  to={{
+                    pathname: targetPath,
+                    search: targetSearch ? `?${targetSearch}` : '',
+                  }}
+                />
+              );
+            }}
           />
           <Route exact path="/about" component={About} />
           <Route exact path="/services" component={Service} />
