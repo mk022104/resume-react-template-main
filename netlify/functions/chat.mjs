@@ -72,6 +72,11 @@ export default async (req) => {
       );
     }
 
+    if (process.env.SERPAPI_GEMINI_API_KEY) {
+      const serpApiReply = await askSerpApiGemini(message);
+      if (serpApiReply) return Response.json({ reply: serpApiReply }, withCors(req));
+    }
+
     // Netlify AI Gateway injects GEMINI_API_KEY + GOOGLE_GEMINI_BASE_URL — do not set your own keys.
     const ai = new GoogleGenAI({});
 
