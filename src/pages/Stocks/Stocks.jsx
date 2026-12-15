@@ -164,12 +164,24 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section">
           <div className="stock-section-heading"><p className="stocks-eyebrow">Latest coverage</p><h3>News</h3></div>
           <div className="stock-news-grid">
-            {news.map((item) => (
-              <a className="stock-news-card" href={typeof item.link === 'string' ? item.link : undefined} key={item.link || item.title} rel="noreferrer" target="_blank">
-                <strong>{displayValue(item.title || item.snippet, 'Market news')}</strong>
-                <span>{displayValue(item.source, 'Source')} · {displayValue(item.date, '')}</span>
-              </a>
-            ))}
+            {news.map((item, index) => {
+              const content = (
+                <>
+                  <strong>{displayValue(item.title || item.snippet, 'Market news')}</strong>
+                  <span>{displayValue(item.source, 'Source')} · {displayValue(item.date, '')}</span>
+                </>
+              );
+              const key = item.link || displayValue(item.title, `news-${index}`);
+              return typeof item.link === 'string' && item.link ? (
+                <a className="stock-news-card" href={item.link} key={key} rel="noreferrer" target="_blank">
+                  {content}
+                </a>
+              ) : (
+                <div className="stock-news-card" key={key}>
+                  {content}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -199,6 +211,7 @@ const Stocks = () => {
   const [moversError, setMoversError] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
   const requestController = useRef(null);
 
   const suggestions = input.trim()
@@ -231,7 +244,7 @@ const Stocks = () => {
       });
 
     return () => controller.abort();
-  }, [requestedSymbol]);
+  }, [refreshKey, requestedSymbol]);
 
   useEffect(() => {
     setActiveTab(['charts', 'movers'].includes(queryView) ? queryView : 'overview');
@@ -390,11 +403,22 @@ const Stocks = () => {
             <p className="stocks-eyebrow">Google Finance · {displayValue(stock.exchange, 'Market data')}</p>
               <h2>{displayValue(stock.title || stock.symbol, 'Stock')}</h2>
             </div>
-            <div className="stock-price-block">
-              <strong>{formatCurrency(stock.price)}</strong>
-              <span className={changeClass}>
-                {stock.change > 0 ? '+' : ''}{formatCurrency(stock.change)} ({stock.changePercent > 0 ? '+' : ''}{formatNumber(stock.changePercent)}%)
-              </span>
+            <div className="stock-price-actions">
+              <div className="stock-price-block">
+                <strong>{formatCurrency(stock.price)}</strong>
+                <span className={changeClass}>
+                  {stock.change > 0 ? '+' : ''}{formatCurrency(stock.change)} ({stock.changePercent > 0 ? '+' : ''}{formatNumber(stock.changePercent)}%)
+                </span>
+              </div>
+              <button
+                aria-label="Refresh stock data"
+                className="stock-refresh-button"
+                disabled={status === 'loading'}
+                onClick={() => setRefreshKey((value) => value + 1)}
+                type="button"
+              >
+                ↻ Refresh
+              </button>
             </div>
           </div>
           <div className="stock-tabs" role="tablist" aria-label="Stock sections">

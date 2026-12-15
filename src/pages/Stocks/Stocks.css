@@ -152,6 +152,10 @@
 .stock-price-block { display: grid; gap: 0.25rem; text-align: right; }
 .stock-price-block strong { color: var(--theme-text); font-size: 1.35rem; }
 .stock-price-block span { color: var(--theme-muted); font-size: 0.75rem; }
+.stock-price-actions { display: flex; align-items: flex-end; gap: 0.75rem; }
+.stock-refresh-button { border: 1px solid var(--theme-border); border-radius: 0.65rem; background: var(--theme-surface); padding: 0.45rem 0.65rem; color: var(--theme-text); cursor: pointer; font: inherit; font-size: 0.7rem; font-weight: 700; }
+.stock-refresh-button:hover:not(:disabled) { border-color: #6366f1; color: #4338ca; }
+.stock-refresh-button:disabled { cursor: wait; opacity: 0.55; }
 .stock-value--positive { color: #15803d !important; }
 .stock-value--negative { color: #b91c1c !important; }
 
@@ -238,6 +242,7 @@
 @media (max-width: 520px) {
   .stocks-search-row, .stock-result-heading { align-items: stretch; flex-direction: column; }
   .stocks-search button { width: 100%; }
+  .stock-price-actions { align-items: flex-start; justify-content: space-between; }
   .stock-price-block { text-align: left; }
   .stock-data-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-mover-grid { grid-template-columns: 1fr; }
