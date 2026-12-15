@@ -21,6 +21,26 @@ const withCors = (request, init = {}) => ({
   headers: { ...getCorsHeaders(request), ...(init.headers || {}) },
 });
 
+const askSerpApiGemini = async (message) => {
+  const apiKey = process.env.SERPAPI_GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  const url = new URL('https://serpapi.com/search.json');
+  url.searchParams.set('engine', 'google_gemini');
+  url.searchParams.set('q', message);
+  url.searchParams.set('api_key', apiKey);
+
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.error) return null;
+
+  return data?.reconstructed_markdown
+    || (Array.isArray(data?.text_blocks)
+      ? data.text_blocks.map((block) => block.snippet || block.text).filter(Boolean).join('\n\n')
+      : '')
+    || null;
+};
+
 export default async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('', withCors(req, { status: 204 }));
@@ -33,9 +53,10 @@ export default async (req) => {
     );
   }
 
+  let message = '';
   try {
     const body = await req.json();
-    const message = (body?.message || '').trim();
+    message = (body?.message || '').trim();
 
     if (!message) {
       return Response.json(
@@ -70,6 +91,12 @@ export default async (req) => {
     return Response.json({ reply }, withCors(req));
   } catch (err) {
     console.error('chat function error:', err);
+    try {
+      const serpApiReply = await askSerpApiGemini(message);
+      if (serpApiReply) return Response.json({ reply: serpApiReply }, withCors(req));
+    } catch (fallbackError) {
+      console.error('SerpApi Gemini fallback error:', fallbackError);
+    }
     return Response.json(
       {
         error:
