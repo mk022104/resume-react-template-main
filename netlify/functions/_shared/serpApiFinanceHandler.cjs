@@ -1,6 +1,22 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 const WINDOWS = new Set(['1D', '5D', '1M', '6M', 'YTD', '1Y', '5Y', 'MAX']);
+const NASDAQ_SYMBOLS = new Set([
+  'AAPL',
+  'AMZN',
+  'AVGO',
+  'COST',
+  'DIS',
+  'GOOGL',
+  'META',
+  'MSFT',
+  'NFLX',
+  'NVDA',
+  'ORCL',
+  'TSLA',
+  'WMT',
+]);
+const NYSE_SYMBOLS = new Set(['BAC', 'JPM', 'V']);
 
 const jsonError = (status, error, extra = {}) => ({
   status,
@@ -9,6 +25,13 @@ const jsonError = (status, error, extra = {}) => ({
 
 const normalizeSymbol = (value) =>
   typeof value === 'string' ? value.trim().toUpperCase() : '';
+
+const getFinanceQuery = (symbol) => {
+  if (symbol.includes(':')) return symbol;
+  if (NASDAQ_SYMBOLS.has(symbol)) return `${symbol}:NASDAQ`;
+  if (NYSE_SYMBOLS.has(symbol)) return `${symbol}:NYSE`;
+  return `${symbol}:NASDAQ`;
+};
 
 const numberOrNull = (value) => {
   const number = Number(value);
@@ -70,10 +93,10 @@ const normalizeFinanceResponse = (data, symbol, window) => {
   };
 };
 
-const callFinance = async (symbol, window, apiKey) => {
+const callFinance = async (query, window, apiKey) => {
   const url = new URL(SERPAPI_URL);
   url.searchParams.set('engine', 'google_finance');
-  url.searchParams.set('q', symbol);
+  url.searchParams.set('q', query);
   url.searchParams.set('hl', 'en');
   url.searchParams.set('window', window);
   url.searchParams.set('api_key', apiKey);
@@ -82,12 +105,25 @@ const callFinance = async (symbol, window, apiKey) => {
   try {
     response = await fetch(url);
   } catch (error) {
-    throw Object.assign(new Error('SerpApi Google Finance could not be reached.'), { status: 502 });
+    throw Object.assign(
+      new Error('SerpApi Google Finance could not be reached.'),
+      { status: 502 },
+    );
   }
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.error) {
-    const status = response.status === 401 || response.status === 403 ? 502 : response.status || 502;
-    throw Object.assign(new Error(data?.error || `SerpApi returned an error (${response.status}).`), { status, data });
+    const status =
+      response.status === 401 || response.status === 403
+        ? 502
+        : response.status >= 400
+          ? response.status
+          : 404;
+    throw Object.assign(
+      new Error(
+        data?.error || `SerpApi returned an error (${response.status}).`,
+      ),
+      { status, data },
+    );
   }
   return data;
 };
@@ -109,7 +145,17 @@ const handleSerpApiFinanceRequest = async ({ method, query, body }) => {
   const window = WINDOWS.has(requestedWindow) ? requestedWindow : '1M';
 
   try {
-    const data = await callFinance(symbol, window, apiKey);
+    let data;
+    try {
+      data = await callFinance(getFinanceQuery(symbol), window, apiKey);
+    } catch (error) {
+      // Some international symbols are resolved better without a forced exchange.
+      if (!symbol.includes(':') && error.status === 404) {
+        data = await callFinance(symbol, window, apiKey);
+      } else {
+        throw error;
+      }
+    }
     if (Array.isArray(data?.suggestions) && !data.summary) {
       return jsonError(404, `No stock data was found for ${symbol}.`, { suggestions: data.suggestions });
     }
