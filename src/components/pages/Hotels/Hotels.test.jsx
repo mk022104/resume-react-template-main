@@ -51,12 +51,12 @@ describe('Hotels page', () => {
     expect(screen.getAllByRole('option').length).toBeGreaterThan(200);
   });
 
-  test('sorts hotel categories from low to high', async () => {
+  test('sorts hotel prices from low to high', async () => {
     searchHotels.mockResolvedValueOnce({
       hotels: [
-        { hotel_id: 'hotel-5', name: 'Five Star', star_rating: 5 },
-        { hotel_id: 'hotel-1', name: 'One Star', star_rating: 1 },
-        { hotel_id: 'hotel-3', name: 'Three Star', star_rating: 3 },
+        { hotel_id: 'hotel-5', name: 'Expensive Hotel', nightly_price: 500 },
+        { hotel_id: 'hotel-1', name: 'Affordable Hotel', nightly_price: 100 },
+        { hotel_id: 'hotel-3', name: 'Mid-range Hotel', nightly_price: 300 },
       ],
       next_offset: null,
     });
@@ -67,12 +67,12 @@ describe('Hotels page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search hotels' }));
 
-    await screen.findByText('Five Star');
+    await screen.findByText('Expensive Hotel');
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.slice(1).map((heading) => heading.textContent)).toEqual([
-      'One Star',
-      'Three Star',
-      'Five Star',
+      'Affordable Hotel',
+      'Mid-range Hotel',
+      'Expensive Hotel',
     ]);
   });
 

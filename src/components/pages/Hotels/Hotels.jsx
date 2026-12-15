@@ -99,27 +99,25 @@ const getHotelId = (hotel) =>
 const getHotelName = (hotel) =>
   hotel?.name || hotel?.hotel_name || 'Hotel name unavailable';
 
-const getHotelCategory = (hotel) => {
-  const value =
-    hotel?.star_rating ??
-    hotel?.hotel_class ??
-    hotel?.category ??
-    hotel?.stars ??
-    hotel?.rating;
-  const match = String(value ?? '').match(/\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : null;
+const getHotelPrice = (hotel) => {
+  const value = hotel?.nightly_price ?? hotel?.price_per_night ?? hotel?.price;
+  const amount = value && typeof value === 'object'
+    ? value.amount ?? value.value ?? value.total
+    : value;
+  const price = Number(amount);
+  return Number.isFinite(price) ? price : null;
 };
 
-const sortHotelsByCategory = (hotels, direction = 'asc') =>
+const sortHotelsByPrice = (hotels, direction = 'asc') =>
   [...hotels].sort((left, right) => {
-    const leftCategory = getHotelCategory(left);
-    const rightCategory = getHotelCategory(right);
-    if (leftCategory === null && rightCategory === null) return 0;
-    if (leftCategory === null) return 1;
-    if (rightCategory === null) return -1;
+    const leftPrice = getHotelPrice(left);
+    const rightPrice = getHotelPrice(right);
+    if (leftPrice === null && rightPrice === null) return 0;
+    if (leftPrice === null) return 1;
+    if (rightPrice === null) return -1;
     return direction === 'desc'
-      ? rightCategory - leftCategory
-      : leftCategory - rightCategory;
+      ? rightPrice - leftPrice
+      : leftPrice - rightPrice;
   });
 
 const getImageUrl = (value) => {
@@ -467,7 +465,7 @@ const Hotels = () => {
   const [nextOffset, setNextOffset] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [categoryOrder, setCategoryOrder] = useState('asc');
+  const [priceOrder, setPriceOrder] = useState('asc');
   const [hasSearched, setHasSearched] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [coordinates, setCoordinates] = useState(null);
@@ -613,7 +611,7 @@ const Hotels = () => {
       if (requestId !== requestIdRef.current) return;
       const page = getHotels(response);
       setHotels((current) =>
-        sortHotelsByCategory(append ? [...current, ...page] : page, categoryOrder)
+        sortHotelsByPrice(append ? [...current, ...page] : page, priceOrder)
       );
       setNextOffset(getNextOffset(response));
       setHasSearched(true);
@@ -633,10 +631,10 @@ const Hotels = () => {
     }
   };
 
-  const updateCategoryOrder = (event) => {
+  const updatePriceOrder = (event) => {
     const order = event.target.value;
-    setCategoryOrder(order);
-    setHotels((current) => sortHotelsByCategory(current, order));
+    setPriceOrder(order);
+    setHotels((current) => sortHotelsByPrice(current, order));
   };
 
   const submitSearch = async (event) => {
@@ -871,12 +869,12 @@ const Hotels = () => {
         <section className="hotels-results" aria-labelledby="hotels-results-title">
           <div className="hotels-results-heading">
             <h2 id="hotels-results-title">Hotel results</h2>
-            <label className="hotels-category-filter">
-              Category order
+            <label className="hotels-price-filter">
+              Price order
               <select
-                aria-label="Hotel category order"
-                value={categoryOrder}
-                onChange={updateCategoryOrder}
+                aria-label="Hotel price order"
+                value={priceOrder}
+                onChange={updatePriceOrder}
               >
                 <option value="asc">Low to high</option>
                 <option value="desc">High to low</option>

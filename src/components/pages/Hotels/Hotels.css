@@ -192,7 +192,7 @@
   margin: 0;
 }
 
-.hotels-category-filter {
+.hotels-price-filter {
   display: grid;
   gap: 0.25rem;
   color: var(--theme-muted);
@@ -200,7 +200,7 @@
   font-weight: 600;
 }
 
-.hotels-category-filter select {
+.hotels-price-filter select {
   min-height: 2.25rem;
   border: 1px solid var(--theme-border);
   border-radius: 0.55rem;
