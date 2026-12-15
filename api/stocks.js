@@ -1,7 +1,7 @@
-const handleAlpacaStockRequest = require('../netlify/functions/_shared/alpacaStockHandler.cjs');
+const handleSerpApiFinanceRequest = require('../netlify/functions/_shared/serpApiFinanceHandler.cjs');
 
 module.exports = async function stocks(req, res) {
-  const result = await handleAlpacaStockRequest({
+  const result = await handleSerpApiFinanceRequest({
     method: req.method,
     query: req.query,
     body: req.body,

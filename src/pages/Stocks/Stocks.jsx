@@ -97,6 +97,63 @@ const MoverList = ({ title, items, valueKey = 'percent_change', volume = false }
   </section>
 );
 
+const FinanceDetails = ({ stock }) => {
+  const stats = stock.knowledgeGraph?.key_stats?.stats || [];
+  const about = stock.knowledgeGraph?.about || [];
+  const financials = stock.financials || [];
+  const news = stock.newsResults || [];
+
+  return (
+    <div className="stock-finance-details">
+      {stats.length > 0 && (
+        <section className="stock-detail-section">
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Key metrics</p><h3>Market statistics</h3></div>
+          <dl className="stock-data-grid stock-data-grid--details">
+            {stats.map((stat) => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value || '—'}</dd></div>)}
+          </dl>
+        </section>
+      )}
+      {about.map((section) => (
+        <section className="stock-detail-section" key={section.title}>
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Company profile</p><h3>{section.title}</h3></div>
+          {section.description?.snippet && <p className="stock-about">{section.description.snippet}</p>}
+          {section.info?.length > 0 && (
+            <dl className="stock-data-grid stock-data-grid--details">
+              {section.info.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value || '—'}</dd></div>)}
+            </dl>
+          )}
+        </section>
+      ))}
+      {financials.map((statement) => (
+        <section className="stock-detail-section" key={statement.title}>
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Financials</p><h3>{statement.title}</h3></div>
+          <div className="stock-financials">
+            {(statement.results || []).map((period) => (
+              <div className="stock-financial-period" key={`${period.date}-${period.period_type}`}>
+                <strong>{period.date} · {period.period_type}</strong>
+                {(period.table || []).map((row) => <div className="stock-financial-row" key={row.title}><span>{row.title}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      {news.length > 0 && (
+        <section className="stock-detail-section">
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Latest coverage</p><h3>News</h3></div>
+          <div className="stock-news-grid">
+            {news.map((item) => (
+              <a className="stock-news-card" href={item.link} key={item.link || item.title} rel="noreferrer" target="_blank">
+                <strong>{item.title || item.snippet || 'Market news'}</strong>
+                <span>{item.source || 'Source'} · {item.date || ''}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
 const Stocks = () => {
   const history = useHistory();
   const location = useLocation();
@@ -247,7 +304,7 @@ const Stocks = () => {
       <header className="stocks-heading">
         <p className="stocks-eyebrow">Market data</p>
         <h1>Stock details</h1>
-        <p>Look up a US stock symbol and view the latest Alpaca market snapshot.</p>
+        <p>Search a stock, index, fund, currency, or futures contract with detailed Google Finance data.</p>
       </header>
 
       <form className="stocks-search" onSubmit={handleSubmit}>
@@ -307,8 +364,8 @@ const Stocks = () => {
         <section className="stock-result" aria-live="polite">
           <div className="stock-result-heading">
             <div>
-              <p className="stocks-eyebrow">Latest snapshot</p>
-              <h2>{stock.symbol}</h2>
+            <p className="stocks-eyebrow">Google Finance · {stock.exchange || 'Market data'}</p>
+              <h2>{stock.title || stock.symbol}</h2>
             </div>
             <div className="stock-price-block">
               <strong>{formatCurrency(stock.price)}</strong>
@@ -332,7 +389,8 @@ const Stocks = () => {
                 <div><dt>Day low</dt><dd>{formatCurrency(stock.dailyBar?.low)}</dd></div>
                 <div><dt>Volume</dt><dd>{formatNumber(stock.dailyBar?.volume, 0)}</dd></div>
               </dl>
-              <p className="stock-updated">Updated {formatTimestamp(stock.fetchedAt)} · Alpaca {stock.feed} feed</p>
+              <p className="stock-updated">Updated {formatTimestamp(stock.updatedAt || stock.fetchedAt)} · SerpApi Google Finance</p>
+              <FinanceDetails stock={stock} />
             </>
           ) : activeTab === 'charts' ? (
             <div className="stock-chart-panel" role="tabpanel">

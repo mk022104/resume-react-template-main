@@ -1,4 +1,4 @@
-import handleAlpacaStockRequest from './_shared/alpacaStockHandler.cjs';
+import handleSerpApiFinanceRequest from './_shared/serpApiFinanceHandler.cjs';
 
 export default async (request) => {
   const url = new URL(request.url);
@@ -6,7 +6,7 @@ export default async (request) => {
   if (request.method === 'POST') {
     body = await request.json().catch(() => null);
   }
-  const result = await handleAlpacaStockRequest({
+  const result = await handleSerpApiFinanceRequest({
     method: request.method,
     query: Object.fromEntries(url.searchParams),
     body,

@@ -1,0 +1,123 @@
+const SERPAPI_URL = 'https://serpapi.com/search.json';
+const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
+const WINDOWS = new Set(['1D', '5D', '1M', '6M', 'YTD', '1Y', '5Y', 'MAX']);
+
+const jsonError = (status, error, extra = {}) => ({
+  status,
+  body: { error, ...extra },
+});
+
+const normalizeSymbol = (value) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : '';
+
+const numberOrNull = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
+const normalizeGraph = (graph) => (Array.isArray(graph) ? graph : [])
+  .map((point) => ({
+    timestamp: point.date || null,
+    close: numberOrNull(point.price ?? point.extracted_price),
+    volume: numberOrNull(point.volume),
+    currency: point.currency || null,
+  }))
+  .filter((point) => point.close !== null);
+
+const normalizeFinanceResponse = (data, symbol, window) => {
+  const summary = data?.summary || {};
+  const movement = summary.price_movement || {};
+  const graph = normalizeGraph(data?.graph);
+  const latestGraph = graph[graph.length - 1];
+  const previousGraph = graph[graph.length - 2];
+  const marketItems = Object.values(data?.markets || {}).flat().filter(Boolean);
+  const toMover = (item) => ({
+    symbol: item.stock || item.name || '',
+    price: numberOrNull(item.price ?? item.extracted_price),
+    percent_change: numberOrNull(item.price_movement?.percentage),
+    volume: numberOrNull(item.volume),
+  });
+  const price = numberOrNull(summary.extracted_price ?? latestGraph?.close);
+  const change = numberOrNull(movement.value);
+  const changePercent = numberOrNull(movement.percentage);
+
+  return {
+    symbol: summary.stock || symbol,
+    title: summary.title || symbol,
+    exchange: summary.exchange || '',
+    price,
+    currency: summary.currency || latestGraph?.currency || 'USD',
+    change,
+    changePercent,
+    movement: movement.movement || '',
+    updatedAt: summary.date || data?.search_metadata?.processed_at || null,
+    market: summary.market || null,
+    graph,
+    bars: graph,
+    knowledgeGraph: data?.knowledge_graph || null,
+    financials: Array.isArray(data?.financials) ? data.financials : [],
+    newsResults: Array.isArray(data?.news_results) ? data.news_results : [],
+    markets: data?.markets || {},
+    discoverMore: Array.isArray(data?.discover_more) ? data.discover_more : [],
+    gainers: marketItems.filter((item) => numberOrNull(item.price_movement?.percentage) >= 0).map(toMover),
+    losers: marketItems.filter((item) => numberOrNull(item.price_movement?.percentage) < 0).map(toMover),
+    mostActives: marketItems.map(toMover),
+    summary,
+    window,
+    fetchedAt: new Date().toISOString(),
+    source: 'serpapi-google-finance',
+    previousClose: previousGraph?.close ?? null,
+  };
+};
+
+const callFinance = async (symbol, window, apiKey) => {
+  const url = new URL(SERPAPI_URL);
+  url.searchParams.set('engine', 'google_finance');
+  url.searchParams.set('q', symbol);
+  url.searchParams.set('hl', 'en');
+  url.searchParams.set('window', window);
+  url.searchParams.set('api_key', apiKey);
+
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw Object.assign(new Error('SerpApi Google Finance could not be reached.'), { status: 502 });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.error) {
+    const status = response.status === 401 || response.status === 403 ? 502 : response.status || 502;
+    throw Object.assign(new Error(data?.error || `SerpApi returned an error (${response.status}).`), { status, data });
+  }
+  return data;
+};
+
+const handleSerpApiFinanceRequest = async ({ method, query, body }) => {
+  if (method !== 'GET' && method !== 'POST') return jsonError(405, 'Method not allowed.');
+
+  const apiKey = process.env.SERPAPI_FINANCE_API_KEY;
+  if (!apiKey) {
+    return jsonError(503, 'Stock data is not configured. Set SERPAPI_FINANCE_API_KEY in the server environment.');
+  }
+
+  const request = method === 'GET' ? query || {} : body || {};
+  const symbol = normalizeSymbol(request.symbol || request.q || (request.view === 'movers' ? 'SPY' : ''));
+  if (!SYMBOL_PATTERN.test(symbol)) {
+    return jsonError(400, 'Enter a valid stock symbol, such as AAPL or TSLA.');
+  }
+  const requestedWindow = request.window || request.range;
+  const window = WINDOWS.has(requestedWindow) ? requestedWindow : '1M';
+
+  try {
+    const data = await callFinance(symbol, window, apiKey);
+    if (Array.isArray(data?.suggestions) && !data.summary) {
+      return jsonError(404, `No stock data was found for ${symbol}.`, { suggestions: data.suggestions });
+    }
+    return { status: 200, body: normalizeFinanceResponse(data, symbol, window) };
+  } catch (error) {
+    if (error.data?.suggestions) return jsonError(error.status || 404, error.message, { suggestions: error.data.suggestions });
+    return jsonError(error.status || 502, error.message);
+  }
+};
+
+module.exports = handleSerpApiFinanceRequest;

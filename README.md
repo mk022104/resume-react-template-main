@@ -78,6 +78,21 @@ reach the server-side TomTom restaurant proxy.
 
 ## Optional traffic analytics
 
+## Stock details via SerpApi Google Finance
+
+The **Stocks** page uses SerpApi's `google_finance` engine. Create a separate
+SerpApi key for this integration and configure it only on the server:
+
+```bash
+SERPAPI_FINANCE_API_KEY=your_unique_serpapi_finance_api_key
+```
+
+Do not reuse the Flights/Hotels key, expose this value with `REACT_APP_`, or
+commit the real key. A stock search can return the current summary, price
+movement, chart history, key statistics, company profile, financial statements,
+related market data, and news when those sections are available from Google
+Finance. Source: [SerpApi Google Finance API](https://serpapi.com/google-finance-api).
+
 This project supports privacy-focused, cookieless traffic analytics with Plausible. It tracks page views and basic traffic sources; it does not identify individual visitors. Analytics are disabled unless a site domain is configured, and the script only loads in production builds by default.
 
 1. Create a site in Plausible and add the exact public domain visitors use (for example, `madhuresume.netlify.app`). Copy the hostname only—not `https://` or a path.
