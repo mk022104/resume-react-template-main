@@ -39,6 +39,25 @@ const numberOrNull = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 
+const numericText = (value) => {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return null;
+  const number = Number(value.replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(number) ? number : null;
+};
+
+const getStatValue = (stats, labels) => {
+  const match = stats.find((stat) => labels.some((label) =>
+    String(stat.label || '').toLowerCase().replace(/[^a-z0-9]/g, '') === label
+  ));
+  return match?.value || null;
+};
+
+const splitRange = (value) => {
+  const values = typeof value === 'string' ? value.split(/\s[-–—]\s/) : [];
+  return { low: values[0] || null, high: values[1] || null };
+};
+
 const normalizeGraph = (graph) => (Array.isArray(graph) ? graph : [])
   .filter((point) => point && typeof point === 'object')
   .map((point) => ({
@@ -66,6 +85,13 @@ const normalizeFinanceResponse = (data, symbol, window) => {
   const change = numberOrNull(movement.value);
   const changePercent = numberOrNull(movement.percentage);
   const fetchedAt = new Date().toISOString();
+  const stats = Array.isArray(data?.knowledge_graph?.key_stats?.stats)
+    ? data.knowledge_graph.key_stats.stats
+    : [];
+  const dayRange = splitRange(getStatValue(stats, ['dayrange']));
+  const yearRange = splitRange(getStatValue(stats, ['yearrange', '52weekrange']));
+  const previousClose = numericText(getStatValue(stats, ['previousclose'])) ?? previousGraph?.close ?? null;
+  const todayOpen = numericText(getStatValue(stats, ['open']));
 
   return {
     symbol: summary.stock || symbol,
@@ -83,6 +109,7 @@ const normalizeFinanceResponse = (data, symbol, window) => {
     knowledgeGraph: data?.knowledge_graph || null,
     financials: Array.isArray(data?.financials) ? data.financials : [],
     newsResults: Array.isArray(data?.news_results) ? data.news_results : [],
+    keyEvents: Array.isArray(data?.key_events) ? data.key_events : [],
     markets: data?.markets || {},
     discoverMore: Array.isArray(data?.discover_more) ? data.discover_more : [],
     gainers: marketItems
@@ -99,7 +126,23 @@ const normalizeFinanceResponse = (data, symbol, window) => {
     fetchedAt,
     lastUpdated: fetchedAt,
     source: 'serpapi-google-finance',
-    previousClose: previousGraph?.close ?? null,
+    previousClose,
+    details: {
+      companyName: summary.title || symbol,
+      stockSymbol: summary.stock || symbol,
+      currentPrice: price,
+      previousClose,
+      todayOpen,
+      dayHigh: numericText(dayRange.high),
+      dayLow: numericText(dayRange.low),
+      week52High: numericText(yearRange.high),
+      week52Low: numericText(yearRange.low),
+      marketCap: getStatValue(stats, ['mktcap', 'marketcap']),
+      volume: getStatValue(stats, ['volume']),
+      averageVolume: getStatValue(stats, ['avgvolume', 'averagevolume']),
+      priceChange: change,
+      priceChangePercent: changePercent,
+    },
   };
 };
 

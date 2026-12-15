@@ -160,6 +160,48 @@
 .stock-value--negative { color: #b91c1c !important; }
 
 .stock-finance-details { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
+.stock-health-card { margin-top: 1.25rem; border: 1px solid var(--theme-border); border-radius: 0.9rem; background: var(--theme-surface); padding: 1rem; }
+.stock-health-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin: 1rem 0 0; }
+.stock-health-grid dt { color: var(--theme-muted); font-size: 0.68rem; }
+.stock-health-grid dd { margin: 0.2rem 0 0; color: var(--theme-text); font-size: 0.85rem; font-weight: 700; overflow-wrap: anywhere; }
+.stock-news-events-card { margin-top: 1.25rem; border: 1px solid var(--theme-border); border-radius: 0.9rem; background: var(--theme-surface); padding: 1rem; }
+.stock-news-events-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.stock-news-events-grid h4 { margin: 0 0 0.65rem; color: var(--theme-text); font-size: 0.8rem; }
+.stock-event-list { display: grid; gap: 0.55rem; }
+.stock-event-card { display: grid; gap: 0.3rem; border: 1px solid var(--theme-border); border-radius: 0.65rem; background: var(--theme-bg); padding: 0.7rem; color: var(--theme-text); text-decoration: none; font-size: 0.75rem; }
+.stock-event-card:hover { border-color: #6366f1; }
+.stock-event-card span, .stock-empty-detail { color: var(--theme-muted); font-size: 0.68rem; }
+.stock-empty-detail { margin: 0; }
+.stock-availability-list { display: grid; gap: 0.35rem; margin-top: 1rem; border-top: 1px solid var(--theme-border); padding-top: 0.85rem; color: var(--theme-muted); font-size: 0.68rem; }
+.stock-availability-list strong { color: var(--theme-text); font-size: 0.75rem; }
+.stock-risk-card { margin-top: 1.25rem; border: 1px solid var(--theme-border); border-radius: 0.9rem; background: var(--theme-surface); padding: 1rem; }
+.stock-risk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0 0; }
+.stock-risk-grid > div { border: 1px solid var(--theme-border); border-radius: 0.65rem; background: var(--theme-bg); padding: 0.75rem; }
+.stock-risk-grid dt { color: var(--theme-text); font-size: 0.75rem; font-weight: 700; }
+.stock-risk-grid dt small { display: block; margin-top: 0.3rem; color: var(--theme-muted); font-size: 0.65rem; font-weight: 400; line-height: 1.4; }
+.stock-risk-grid dd { margin: 0.65rem 0 0; color: var(--theme-text); font-size: 0.75rem; font-weight: 700; overflow-wrap: anywhere; }
+.stock-buying-card { margin-top: 1.25rem; border: 1px solid var(--theme-border); border-radius: 0.9rem; background: var(--theme-surface); padding: 1rem; }
+.stock-buying-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.8fr); gap: 1rem; margin-top: 1rem; }
+.stock-buying-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.stock-buying-facts div { border: 1px solid var(--theme-border); border-radius: 0.65rem; background: var(--theme-bg); padding: 0.7rem; }
+.stock-buying-facts dt, .stock-buying-estimate label, .stock-buying-estimate p { color: var(--theme-muted); font-size: 0.68rem; }
+.stock-buying-facts dd { margin: 0.2rem 0 0; color: var(--theme-text); font-size: 0.78rem; font-weight: 700; overflow-wrap: anywhere; }
+.stock-buying-estimate { display: grid; align-content: start; gap: 0.5rem; border: 1px solid #c7d2fe; border-radius: 0.75rem; background: rgba(238, 242, 255, 0.55); padding: 0.9rem; }
+.stock-buying-estimate input { width: 100%; border: 1px solid var(--theme-border); border-radius: 0.55rem; background: var(--theme-bg); padding: 0.55rem; color: var(--theme-text); font: inherit; }
+.stock-buying-estimate p { margin: 0.5rem 0 0; }
+.stock-buying-estimate strong { color: #3730a3; font-size: 1.35rem; }
+.stock-buying-estimate small, .stock-buying-disclaimer { color: var(--theme-muted); font-size: 0.66rem; line-height: 1.5; }
+.stock-buying-disclaimer { margin: 1rem 0 0; }
+.stock-recommended-card { margin-top: 1.25rem; border: 1px solid #c7d2fe; border-radius: 0.9rem; background: linear-gradient(135deg, rgba(238, 242, 255, 0.85), var(--theme-surface)); padding: 1rem; }
+.stock-recommended-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.stock-recommended-heading h3 { margin: 0; color: var(--theme-text); font-size: 1rem; }
+.stock-recommended-heading p:not(.stocks-eyebrow) { margin: 0.35rem 0 0; color: var(--theme-muted); font-size: 0.7rem; }
+.stock-recommended-symbol { border-radius: 0.6rem; background: #4338ca; padding: 0.5rem 0.65rem; color: #fff; font-size: 0.8rem; }
+.stock-recommended-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.stock-recommended-grid > div { display: grid; gap: 0.25rem; border: 1px solid #c7d2fe; border-radius: 0.65rem; background: rgba(255, 255, 255, 0.6); padding: 0.75rem; }
+.stock-recommended-grid span, .stock-recommended-grid small { color: var(--theme-muted); font-size: 0.65rem; }
+.stock-recommended-grid strong { color: var(--theme-text); font-size: 0.82rem; }
+.stock-recommended-disclaimer { margin: 1rem 0 0; color: var(--theme-muted); font-size: 0.66rem; line-height: 1.5; }
 .stock-detail-section { border-top: 1px solid var(--theme-border); padding-top: 1.15rem; }
 .stock-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .stock-section-heading .stocks-eyebrow { margin-bottom: 0.2rem; }
@@ -245,6 +287,12 @@
   .stock-price-actions { align-items: flex-start; justify-content: space-between; }
   .stock-price-block { text-align: left; }
   .stock-data-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-news-events-grid { grid-template-columns: 1fr; }
+  .stock-risk-grid { grid-template-columns: 1fr; }
+  .stock-buying-grid, .stock-buying-facts { grid-template-columns: 1fr; }
+  .stock-recommended-heading { flex-direction: column; }
+  .stock-recommended-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-mover-grid { grid-template-columns: 1fr; }
 }
 

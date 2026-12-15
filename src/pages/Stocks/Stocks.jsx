@@ -189,6 +189,228 @@ const FinanceDetails = ({ stock }) => {
   );
 };
 
+const StockDetailsGrid = ({ stock }) => {
+  const details = stock.details || {};
+  const price = (value) => (Number.isFinite(value) ? formatCurrency(value) : '—');
+  const rows = [
+    ['Company name', details.companyName],
+    ['Stock symbol', details.stockSymbol],
+    ['Current price', price(details.currentPrice)],
+    ['Previous close', price(details.previousClose)],
+    ["Today's open", price(details.todayOpen)],
+    ['Day high', price(details.dayHigh)],
+    ['Day low', price(details.dayLow)],
+    ['52-week high', price(details.week52High)],
+    ['52-week low', price(details.week52Low)],
+    ['Market cap', details.marketCap],
+    ['Volume', details.volume],
+    ['Average volume', details.averageVolume],
+    ['Price change', `${price(details.priceChange)} (${formatPercent(details.priceChangePercent)})`],
+  ];
+
+  return (
+    <section className="stock-detail-section" aria-labelledby="stock-details-title">
+      <div className="stock-section-heading"><p className="stocks-eyebrow">Trading details</p><h3 id="stock-details-title">Key stock information</h3></div>
+      <dl className="stock-data-grid stock-data-grid--details">
+        {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{displayValue(value)}</dd></div>)}
+      </dl>
+    </section>
+  );
+};
+
+const FinancialHealthCard = ({ stock }) => {
+  const stats = Array.isArray(stock.knowledgeGraph?.key_stats?.stats)
+    ? stock.knowledgeGraph.key_stats.stats
+    : [];
+  const findStat = (labels) => {
+    const stat = stats.find((item) => labels.some((label) => {
+      const normalized = String(item?.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return normalized === label || normalized.includes(label);
+    }));
+    return displayValue(stat?.value);
+  };
+  const metrics = [
+    ['P/E ratio', findStat(['peratio', 'pe ratio'])],
+    ['EPS', findStat(['eps', 'earningspershare'])],
+    ['Revenue', findStat(['revenue'])],
+    ['Net income', findStat(['netincome'])],
+    ['Profit margin', findStat(['profitmargin', 'netmargin'])],
+    ['Debt-to-equity', findStat(['debttoequity'])],
+    ['ROE', findStat(['roe', 'returnonequity'])],
+    ['Free cash flow', findStat(['freecashflow'])],
+    ['PEG ratio', findStat(['pegratio', 'peg'])],
+  ];
+
+  return (
+    <section className="stock-health-card" aria-labelledby="financial-health-title">
+      <div className="stock-section-heading">
+        <p className="stocks-eyebrow">Fundamentals</p>
+        <h3 id="financial-health-title">Financial health of the company</h3>
+      </div>
+      <dl className="stock-health-grid">
+        {metrics.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+};
+
+const CompanyNewsEventsCard = ({ stock }) => {
+  const news = Array.isArray(stock.newsResults) ? stock.newsResults.filter(Boolean).slice(0, 6) : [];
+  const events = Array.isArray(stock.keyEvents) ? stock.keyEvents.filter(Boolean).slice(0, 6) : [];
+  const marketItems = Array.isArray(stock.mostActives) ? stock.mostActives.filter((item) => item.symbol).slice(0, 6) : [];
+  const unavailable = [
+    'SEC filings',
+    'Insider buying and selling',
+    'Institutional ownership changes',
+    'Analyst upgrades and downgrades',
+  ];
+  const renderStory = (item, index, fallback) => {
+    const title = displayValue(item.title || item.snippet, fallback);
+    const meta = `${displayValue(item.source, 'Google Finance')} · ${displayValue(item.date || item.source_date, '')}`;
+    const key = item.link || `${title}-${index}`;
+    const content = <><strong>{title}</strong><span>{meta}</span></>;
+    return typeof item.link === 'string' && item.link
+      ? <a className="stock-event-card" href={item.link} key={key} rel="noreferrer" target="_blank">{content}</a>
+      : <div className="stock-event-card" key={key}>{content}</div>;
+  };
+
+  return (
+    <section className="stock-news-events-card" aria-labelledby="company-news-events-title">
+      <div className="stock-section-heading">
+        <p className="stocks-eyebrow">News &amp; events</p>
+        <h3 id="company-news-events-title">Company news and market events</h3>
+      </div>
+      <div className="stock-news-events-grid">
+        <div>
+          <h4>Latest company news</h4>
+          {news.length ? <div className="stock-event-list">{news.map((item, index) => renderStory(item, index, 'Company news'))}</div> : <p className="stock-empty-detail">No company news returned.</p>}
+        </div>
+        <div>
+          <h4>Earnings and key events</h4>
+          {events.length ? <div className="stock-event-list">{events.map((item, index) => renderStory(item, index, 'Key company event'))}</div> : <p className="stock-empty-detail">No earnings events returned.</p>}
+        </div>
+        <div>
+          <h4>Market and industry trends</h4>
+          {marketItems.length ? <div className="stock-event-list">{marketItems.map((item, index) => <div className="stock-event-card" key={`${item.symbol}-${index}`}><strong>{displayValue(item.symbol)}</strong><span>{formatCurrency(item.price)} · {formatPercent(item.percent_change)}</span></div>)}</div> : <p className="stock-empty-detail">No related market trends returned.</p>}
+        </div>
+      </div>
+      <div className="stock-availability-list">
+        <strong>Additional research sources</strong>
+        {unavailable.map((item) => <span key={item}>{item}: not provided by the current Google Finance response</span>)}
+      </div>
+    </section>
+  );
+};
+
+const RiskAssessmentCard = ({ stock }) => {
+  const stats = Array.isArray(stock.knowledgeGraph?.key_stats?.stats)
+    ? stock.knowledgeGraph.key_stats.stats
+    : [];
+  const findStat = (labels) => {
+    const stat = stats.find((item) => labels.some((label) => {
+      const normalized = String(item?.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return normalized === label || normalized.includes(label);
+    }));
+    return displayValue(stat?.value);
+  };
+  const details = stock.details || {};
+  const riskRows = [
+    ['Volatility', 'Measures price fluctuations', findStat(['volatility'])],
+    ['Beta', 'Compares volatility with the overall market', findStat(['beta'])],
+    ['Earnings risk', 'Potential impact of disappointing earnings', stock.keyEvents?.length ? 'Review upcoming earnings events above' : 'No earnings event returned'],
+    ['Liquidity', 'How easily shares can be bought or sold', details.volume || details.averageVolume ? `Volume ${details.volume || '—'} · Avg ${details.averageVolume || '—'}` : 'Volume data unavailable'],
+    ['Stop-loss price', 'Planned exit price if the stock falls', 'Not set'],
+    ['Risk/reward ratio', 'Potential gain compared with potential loss', 'Set entry, stop-loss, and target prices'],
+  ];
+
+  return (
+    <section className="stock-risk-card" aria-labelledby="risk-assessment-title">
+      <div className="stock-section-heading">
+        <p className="stocks-eyebrow">Before placing an order</p>
+        <h3 id="risk-assessment-title">Risk assessment</h3>
+      </div>
+      <dl className="stock-risk-grid">
+        {riskRows.map(([label, meaning, value]) => (
+          <div key={label}>
+            <dt>{label}<small>{meaning}</small></dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+};
+
+const StockBuyingCard = ({ stock }) => {
+  const [shares, setShares] = useState('1');
+  const shareCount = Number(shares);
+  const estimatedCost = Number.isFinite(shareCount) && shareCount > 0 && Number.isFinite(stock.price)
+    ? stock.price * shareCount
+    : null;
+
+  return (
+    <section className="stock-buying-card" aria-labelledby="stock-buying-title">
+      <div className="stock-section-heading">
+        <p className="stocks-eyebrow">Trade information</p>
+        <h3 id="stock-buying-title">Actual stock buying information</h3>
+      </div>
+      <div className="stock-buying-grid">
+        <dl className="stock-buying-facts">
+          <div><dt>Current price</dt><dd>{formatCurrency(stock.price)} per share</dd></div>
+          <div><dt>Price change</dt><dd className={stock.change > 0 ? 'stock-value--positive' : stock.change < 0 ? 'stock-value--negative' : ''}>{formatCurrency(stock.change)} ({formatPercent(stock.changePercent)})</dd></div>
+          <div><dt>Exchange</dt><dd>{displayValue(stock.exchange)}</dd></div>
+          <div><dt>Currency</dt><dd>{displayValue(stock.currency, 'USD')}</dd></div>
+          <div><dt>Market</dt><dd>{displayValue(stock.market)}</dd></div>
+          <div><dt>Quote status</dt><dd>Delayed market data</dd></div>
+          <div><dt>Last updated</dt><dd>{formatTimestamp(stock.updatedAt || stock.fetchedAt)}</dd></div>
+        </dl>
+        <div className="stock-buying-estimate">
+          <label htmlFor="stock-share-count">Shares to buy</label>
+          <input id="stock-share-count" min="0.0001" onChange={(event) => setShares(event.target.value)} step="any" type="number" value={shares} />
+          <p>Estimated order value</p>
+          <strong>{estimatedCost === null ? '—' : formatCurrency(estimatedCost)}</strong>
+          <small>Excludes broker fees, taxes, spread, and fractional-share rules.</small>
+        </div>
+      </div>
+      <p className="stock-buying-disclaimer">This is real market data returned by Google Finance through SerpApi. It is informational only and does not place an order or connect to a brokerage account.</p>
+    </section>
+  );
+};
+
+const RecommendedStockDashboard = ({ stock }) => {
+  const details = stock.details || {};
+  const financialStats = Array.isArray(stock.knowledgeGraph?.key_stats?.stats)
+    ? stock.knowledgeGraph.key_stats.stats.length
+    : 0;
+  const hasRiskData = Number.isFinite(details.currentPrice) || Number.isFinite(stock.changePercent);
+  const signal = stock.changePercent > 0 ? 'Positive movement' : stock.changePercent < 0 ? 'Negative movement' : 'Neutral movement';
+
+  return (
+    <section className="stock-recommended-card" aria-labelledby="recommended-stock-title">
+      <div className="stock-recommended-heading">
+        <div>
+          <p className="stocks-eyebrow">Dashboard view</p>
+          <h3 id="recommended-stock-title">Recommended stock dashboard</h3>
+          <p>Research summary for the stock currently selected above.</p>
+        </div>
+        <strong className="stock-recommended-symbol">{displayValue(stock.symbol, '—')}</strong>
+      </div>
+      <div className="stock-recommended-grid">
+        <div><span>Current price</span><strong>{formatCurrency(stock.price)}</strong><small>{displayValue(stock.currency, 'USD')}</small></div>
+        <div><span>Market signal</span><strong className={stock.change > 0 ? 'stock-value--positive' : stock.change < 0 ? 'stock-value--negative' : ''}>{signal}</strong><small>{formatPercent(stock.changePercent)}</small></div>
+        <div><span>Financial data</span><strong>{financialStats ? 'Available' : 'Limited'}</strong><small>{financialStats} key metrics returned</small></div>
+        <div><span>Risk review</span><strong>{hasRiskData ? 'Review required' : 'Data unavailable'}</strong><small>Check volatility and earnings risk</small></div>
+      </div>
+      <p className="stock-recommended-disclaimer">This dashboard highlights research signals only. It is not personalized investment advice or a recommendation to buy or sell.</p>
+    </section>
+  );
+};
+
 const Stocks = () => {
   const history = useHistory();
   const location = useLocation();
@@ -437,6 +659,12 @@ const Stocks = () => {
                 <div><dt>Data source</dt><dd>Google Finance</dd></div>
               </dl>
               <p className="stock-updated">Updated {formatTimestamp(stock.updatedAt || stock.fetchedAt)} · Delayed market data</p>
+              <StockDetailsGrid stock={stock} />
+              <FinancialHealthCard stock={stock} />
+              <CompanyNewsEventsCard stock={stock} />
+              <RiskAssessmentCard stock={stock} />
+              <StockBuyingCard stock={stock} />
+              <RecommendedStockDashboard stock={stock} />
               <FinanceDetails stock={stock} />
             </>
           ) : activeTab === 'charts' ? (
