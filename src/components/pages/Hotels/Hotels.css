@@ -51,7 +51,8 @@
   font-weight: 600;
 }
 
-.hotels-form-grid input {
+.hotels-form-grid input,
+.hotels-form-grid select {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -65,6 +66,7 @@
 }
 
 .hotels-form-grid input:focus-visible,
+.hotels-form-grid select:focus-visible,
 .hotels-search-button:focus-visible,
 .hotels-more-button:focus-visible,
 .hotel-card-actions button:focus-visible,

@@ -20,6 +20,62 @@ describe('Hotels page', () => {
     jest.clearAllMocks();
   });
 
+  test('filters the city dropdown by the selected country', () => {
+    render(<Hotels />);
+
+    const city = screen.getByLabelText('City');
+    fireEvent.change(screen.getByLabelText('Country'), {
+      target: { value: 'France' },
+    });
+
+    expect(city).toHaveValue('');
+    expect(screen.getByLabelText('Currency')).toHaveValue('EUR');
+    expect([...document.getElementById('hotel-city-options').options].map((option) => option.value)).toContain('Paris');
+    expect([...document.getElementById('hotel-city-options').options].map((option) => option.value)).not.toContain('Tokyo');
+
+    fireEvent.change(city, { target: { value: 'Paris' } });
+    fireEvent.change(screen.getByLabelText('Country'), {
+      target: { value: 'Japan' },
+    });
+    expect(city).toHaveValue('');
+    expect(screen.getByLabelText('Currency')).toHaveValue('JPY');
+    expect([...document.getElementById('hotel-city-options').options].map((option) => option.value)).toContain('Tokyo');
+    expect([...document.getElementById('hotel-city-options').options].map((option) => option.value)).not.toContain('Paris');
+  });
+
+  test('shows the complete country list', () => {
+    render(<Hotels />);
+
+    expect(screen.getByRole('option', { name: 'Afghanistan' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Zimbabwe' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(200);
+  });
+
+  test('sorts hotel categories from low to high', async () => {
+    searchHotels.mockResolvedValueOnce({
+      hotels: [
+        { hotel_id: 'hotel-5', name: 'Five Star', star_rating: 5 },
+        { hotel_id: 'hotel-1', name: 'One Star', star_rating: 1 },
+        { hotel_id: 'hotel-3', name: 'Three Star', star_rating: 3 },
+      ],
+      next_offset: null,
+    });
+    render(<Hotels />);
+
+    fireEvent.change(screen.getByLabelText('City'), {
+      target: { value: 'Paris' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search hotels' }));
+
+    await screen.findByText('Five Star');
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.slice(1).map((heading) => heading.textContent)).toEqual([
+      'One Star',
+      'Three Star',
+      'Five Star',
+    ]);
+  });
+
   test('searches with destination and stay filters, loads offers, and pages results', async () => {
     searchHotels
       .mockResolvedValueOnce({

@@ -7,6 +7,52 @@ import {
 import { searchHotels } from '../../../services/hotelbedsApi';
 import './Hotels.css';
 
+const HOTEL_DESTINATIONS = [
+  { country: 'Australia', cities: ['Adelaide', 'Brisbane', 'Melbourne', 'Perth', 'Sydney'] },
+  { country: 'Canada', cities: ['Calgary', 'Montreal', 'Ottawa', 'Toronto', 'Vancouver'] },
+  { country: 'France', cities: ['Lyon', 'Marseille', 'Nice', 'Paris', 'Toulouse'] },
+  { country: 'Germany', cities: ['Berlin', 'Cologne', 'Frankfurt', 'Hamburg', 'Munich'] },
+  { country: 'India', cities: ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai'] },
+  { country: 'Italy', cities: ['Florence', 'Milan', 'Naples', 'Rome', 'Venice'] },
+  { country: 'Japan', cities: ['Kyoto', 'Osaka', 'Sapporo', 'Tokyo', 'Yokohama'] },
+  { country: 'Mexico', cities: ['Cancun', 'Guadalajara', 'Mexico City', 'Monterrey', 'Tulum'] },
+  { country: 'Netherlands', cities: ['Amsterdam', 'Rotterdam', 'The Hague', 'Utrecht'] },
+  { country: 'Norway', cities: ['Bergen', 'Oslo', 'Stavanger', 'Tromso'] },
+  { country: 'Singapore', cities: ['Singapore'] },
+  { country: 'Spain', cities: ['Barcelona', 'Madrid', 'Malaga', 'Seville', 'Valencia'] },
+  { country: 'Thailand', cities: ['Bangkok', 'Chiang Mai', 'Pattaya', 'Phuket'] },
+  { country: 'United Arab Emirates', cities: ['Abu Dhabi', 'Dubai', 'Sharjah'] },
+  { country: 'United Kingdom', cities: ['Birmingham', 'Edinburgh', 'London', 'Manchester', 'Liverpool'] },
+  { country: 'United States', cities: ['Atlanta', 'Boston', 'Chicago', 'Dallas', 'Los Angeles', 'Miami', 'New York', 'Orlando', 'San Francisco', 'Seattle', 'Washington'] },
+];
+
+const HOTEL_CURRENCY_BY_COUNTRY = {
+  Australia: 'AUD', Brazil: 'BRL', Canada: 'CAD', China: 'CNY', Denmark: 'DKK',
+  Egypt: 'EGP', France: 'EUR', Germany: 'EUR', Greece: 'EUR', India: 'INR',
+  Indonesia: 'IDR', Ireland: 'EUR', Israel: 'ILS', Italy: 'EUR', Japan: 'JPY',
+  Malaysia: 'MYR', Mexico: 'MXN', Netherlands: 'EUR', 'New Zealand': 'NZD',
+  Norway: 'NOK', Philippines: 'PHP', Poland: 'PLN', Portugal: 'EUR', Russia: 'RUB',
+  'Saudi Arabia': 'SAR', Singapore: 'SGD', 'South Africa': 'ZAR',
+  'South Korea': 'KRW', Spain: 'EUR', Sweden: 'SEK', Switzerland: 'CHF',
+  Taiwan: 'TWD', Thailand: 'THB', Turkey: 'TRY', 'United Arab Emirates': 'AED',
+  'United Kingdom': 'GBP', 'United States': 'USD', Vietnam: 'VND',
+};
+
+const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const HOTEL_COUNTRIES = COUNTRY_CODES
+  .map((code) => countryNames.of(code))
+  .filter(Boolean)
+  .sort((a, b) => a.localeCompare(b));
+const HOTEL_CITIES = HOTEL_DESTINATIONS.flatMap(({ cities }) => cities).sort();
+
+const getCitiesForCountry = (country) =>
+  country
+    ? HOTEL_DESTINATIONS.find((destination) => destination.country === country)?.cities || []
+    : HOTEL_CITIES;
+
+const getCurrencyForCountry = (country) => HOTEL_CURRENCY_BY_COUNTRY[country] || '';
+
 const formatDate = (date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -52,6 +98,27 @@ const getHotelId = (hotel) =>
 
 const getHotelName = (hotel) =>
   hotel?.name || hotel?.hotel_name || 'Hotel name unavailable';
+
+const getHotelCategory = (hotel) => {
+  const value =
+    hotel?.star_rating ??
+    hotel?.hotel_class ??
+    hotel?.category ??
+    hotel?.stars ??
+    hotel?.rating;
+  const match = String(value ?? '').match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : null;
+};
+
+const sortHotelsByCategory = (hotels) =>
+  [...hotels].sort((left, right) => {
+    const leftCategory = getHotelCategory(left);
+    const rightCategory = getHotelCategory(right);
+    if (leftCategory === null && rightCategory === null) return 0;
+    if (leftCategory === null) return 1;
+    if (rightCategory === null) return -1;
+    return leftCategory - rightCategory;
+  });
 
 const getImageUrl = (value) => {
   const image = Array.isArray(value) ? value[0] : value;
@@ -404,9 +471,16 @@ const Hotels = () => {
   const [locationStatus, setLocationStatus] = useState('');
   const [locationSuggestions, setLocationSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [citySuggestions, setCitySuggestions] = useState([]);
+  const [citySuggestionsLoading, setCitySuggestionsLoading] = useState(false);
   const searchRef = useRef(null);
   const controllerRef = useRef(null);
   const requestIdRef = useRef(0);
+  const availableCities = getCitiesForCountry(form.country);
+  const cityOptions = [...new Set([
+    ...availableCities,
+    ...citySuggestions.map((suggestion) => suggestion.city).filter(Boolean),
+  ])].sort();
 
   useEffect(
     () => () => controllerRef.current?.abort(),
@@ -448,9 +522,55 @@ const Hotels = () => {
     };
   }, [form.location]);
 
+  useEffect(() => {
+    const query = form.city.trim();
+    if (!form.country || query.length < 3) {
+      setCitySuggestions([]);
+      setCitySuggestionsLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCitySuggestionsLoading(true);
+      try {
+        const response = await fetch(
+          `/api/hotel-location-suggestions?q=${encodeURIComponent(query)}&country=${encodeURIComponent(form.country)}`,
+          { signal: controller.signal }
+        );
+        const data = await response.json().catch(() => null);
+        if (response.ok && Array.isArray(data?.suggestions)) {
+          setCitySuggestions(data.suggestions);
+        } else {
+          setCitySuggestions([]);
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') setCitySuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setCitySuggestionsLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.city, form.country]);
+
   const updateForm = (event) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+    setForm((current) => {
+      if (name === 'country') {
+        const countryCities = getCitiesForCountry(value);
+        return {
+          ...current,
+          country: value,
+          city: countryCities.includes(current.city) ? current.city : '',
+          currency: getCurrencyForCountry(value) || current.currency,
+        };
+      }
+      return { ...current, [name]: value };
+    });
     if (['city', 'country', 'location'].includes(name)) setCoordinates(null);
   };
 
@@ -489,7 +609,7 @@ const Hotels = () => {
       const response = await searchHotels(requestArguments, controller.signal);
       if (requestId !== requestIdRef.current) return;
       const page = getHotels(response);
-      setHotels((current) => (append ? [...current, ...page] : page));
+      setHotels((current) => sortHotelsByCategory(append ? [...current, ...page] : page));
       setNextOffset(getNextOffset(response));
       setHasSearched(true);
     } catch (error) {
@@ -566,18 +686,39 @@ const Hotels = () => {
               value={form.city}
               onChange={updateForm}
               autoComplete="address-level2"
-              placeholder="e.g. Tokyo"
+              aria-label="City"
+              list="hotel-city-options"
+              placeholder={form.country ? 'Start typing a city' : 'e.g. Tokyo'}
+              aria-autocomplete="list"
             />
+            <datalist id="hotel-city-options">
+              {cityOptions.map((city) => (
+                <option key={city} value={city} />
+              ))}
+            </datalist>
+            {citySuggestionsLoading ? (
+              <span className="hotels-field-hint" role="status">
+                Finding cities in {form.country}…
+              </span>
+            ) : null}
           </label>
           <label>
             Country
-            <input
+            <select
               name="country"
               value={form.country}
               onChange={updateForm}
               autoComplete="country-name"
-              placeholder="e.g. Japan"
-            />
+              aria-label="Country"
+            >
+              <option value="">Select a country (optional)</option>
+              {HOTEL_COUNTRIES.map((country) => (
+                <option key={country} value={country}>{country}</option>
+              ))}
+            </select>
+            <span className="hotels-field-hint">
+              All countries are available; mapped destinations appear in City.
+            </span>
           </label>
           <label className="hotels-location-field">
             Area, address, or landmark
@@ -688,10 +829,11 @@ const Hotels = () => {
               maxLength="3"
               pattern="[A-Za-z]{3}"
               required
+              aria-label="Currency"
               aria-describedby="hotels-currency-hint"
             />
             <span id="hotels-currency-hint" className="hotels-field-hint">
-              ISO currency code
+              Automatically updated from the selected country; editable if needed.
             </span>
           </label>
         </div>
