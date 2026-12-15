@@ -58,7 +58,7 @@ export const portfolioData = {
     { title: 'Hotels', to: '/hotels' },
     { title: 'Restaurants', to: '/restaurants' },
     { title: 'News', to: '/news' },
-    { title: 'Stocks', to: '/stocks' },
+    { title: 'Stocks', to: '/?stocks' },
   ],
   routeMetadata: {
     '/about': {

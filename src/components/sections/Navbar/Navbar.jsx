@@ -86,7 +86,7 @@ const Navbar = () => {
   const { pathname, search } = useLocation();
   const showStocksNavigation = pathname === '/stocks' || new URLSearchParams(search).has('stocks');
   const visibleNavigation = navigation.filter(
-    (item) => item.to !== '/stocks' || showStocksNavigation
+    (item) => item.to !== '/?stocks' || showStocksNavigation
   );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -183,21 +183,11 @@ const Navbar = () => {
           <Route
             exact
             path="/"
-            render={({ location: routeLocation }) => {
-              const routeSearch = new URLSearchParams(routeLocation.search);
-              const targetPath = routeSearch.has('stocks') ? '/stocks' : '/about';
-              routeSearch.delete('stocks');
-              const targetSearch = routeSearch.toString();
-
-              return (
-                <Redirect
-                  to={{
-                    pathname: targetPath,
-                    search: targetSearch ? `?${targetSearch}` : '',
-                  }}
-                />
-              );
-            }}
+            render={({ location: routeLocation }) => (
+              new URLSearchParams(routeLocation.search).has('stocks')
+                ? <Stocks />
+                : <Redirect to={{ pathname: '/about', search: routeLocation.search }} />
+            )}
           />
           <Route exact path="/about" component={About} />
           <Route exact path="/services" component={Service} />
@@ -212,7 +202,7 @@ const Navbar = () => {
           <Route exact path="/hotels" component={Hotels} />
           <Route exact path="/restaurants" component={Restaurants} />
           <Route exact path="/news" component={News} />
-          <Route exact path="/stocks" component={Stocks} />
+          <Route exact path="/stocks" render={() => <Redirect to="/?stocks" />} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>
