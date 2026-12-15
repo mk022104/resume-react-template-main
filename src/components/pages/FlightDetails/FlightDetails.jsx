@@ -65,10 +65,10 @@ const getCabinClasses = (offer) => {
   }))];
 };
 
-const sortOffersByPrice = (offers) => [...offers].sort((first, second) => {
+const sortOffersByPrice = (offers, direction = 'asc') => [...offers].sort((first, second) => {
   const firstPrice = Number.isFinite(first.price) ? first.price : Number.POSITIVE_INFINITY;
   const secondPrice = Number.isFinite(second.price) ? second.price : Number.POSITIVE_INFINITY;
-  return firstPrice - secondPrice;
+  return direction === 'desc' ? secondPrice - firstPrice : firstPrice - secondPrice;
 });
 
 const FlightSegment = ({ label, segment }) => {
@@ -326,6 +326,7 @@ const FlightDetails = () => {
   const [stops, setStops] = useState('any');
   const [tripType, setTripType] = useState('round-trip');
   const [results, setResults] = useState([]);
+  const [priceOrder, setPriceOrder] = useState('asc');
   const [resultSummary, setResultSummary] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [airportChoices, setAirportChoices] = useState([]);
@@ -395,7 +396,7 @@ const FlightDetails = () => {
       if (!Array.isArray(data.results)) {
         throw new Error('SerpApi returned flight results in an unexpected format.');
       }
-      setResults(sortOffersByPrice(data.results));
+      setResults(sortOffersByPrice(data.results, priceOrder));
       setResultSummary(data);
       setStatus(data.results.length ? 'success' : 'empty');
       if (!data.results.length) {
@@ -411,6 +412,12 @@ const FlightDetails = () => {
         requestController.current = null;
       }
     }
+  };
+
+  const updatePriceOrder = (event) => {
+    const order = event.target.value;
+    setPriceOrder(order);
+    setResults((current) => sortOffersByPrice(current, order));
   };
 
   const totalPages = Math.ceil(results.length / RESULTS_PER_PAGE);
@@ -595,6 +602,17 @@ const FlightDetails = () => {
             <p>
               {resultSummary?.total_available ?? results.length} flights found
             </p>
+            <label className="flight-price-filter">
+              Price order
+              <select
+                aria-label="Flight price order"
+                onChange={updatePriceOrder}
+                value={priceOrder}
+              >
+                <option value="asc">Low to high</option>
+                <option value="desc">High to low</option>
+              </select>
+            </label>
           </div>
           {resultSummary?.validity && (
             <p className="flight-validity">{resultSummary.validity}</p>

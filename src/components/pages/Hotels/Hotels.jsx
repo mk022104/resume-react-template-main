@@ -110,14 +110,16 @@ const getHotelCategory = (hotel) => {
   return match ? Number(match[0]) : null;
 };
 
-const sortHotelsByCategory = (hotels) =>
+const sortHotelsByCategory = (hotels, direction = 'asc') =>
   [...hotels].sort((left, right) => {
     const leftCategory = getHotelCategory(left);
     const rightCategory = getHotelCategory(right);
     if (leftCategory === null && rightCategory === null) return 0;
     if (leftCategory === null) return 1;
     if (rightCategory === null) return -1;
-    return leftCategory - rightCategory;
+    return direction === 'desc'
+      ? rightCategory - leftCategory
+      : leftCategory - rightCategory;
   });
 
 const getImageUrl = (value) => {
@@ -465,6 +467,7 @@ const Hotels = () => {
   const [nextOffset, setNextOffset] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [categoryOrder, setCategoryOrder] = useState('asc');
   const [hasSearched, setHasSearched] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [coordinates, setCoordinates] = useState(null);
@@ -609,7 +612,9 @@ const Hotels = () => {
       const response = await searchHotels(requestArguments, controller.signal);
       if (requestId !== requestIdRef.current) return;
       const page = getHotels(response);
-      setHotels((current) => sortHotelsByCategory(append ? [...current, ...page] : page));
+      setHotels((current) =>
+        sortHotelsByCategory(append ? [...current, ...page] : page, categoryOrder)
+      );
       setNextOffset(getNextOffset(response));
       setHasSearched(true);
     } catch (error) {
@@ -626,6 +631,12 @@ const Hotels = () => {
         setLoadingMore(false);
       }
     }
+  };
+
+  const updateCategoryOrder = (event) => {
+    const order = event.target.value;
+    setCategoryOrder(order);
+    setHotels((current) => sortHotelsByCategory(current, order));
   };
 
   const submitSearch = async (event) => {
@@ -858,7 +869,20 @@ const Hotels = () => {
       ) : null}
       {hotels.length ? (
         <section className="hotels-results" aria-labelledby="hotels-results-title">
-          <h2 id="hotels-results-title">Hotel results</h2>
+          <div className="hotels-results-heading">
+            <h2 id="hotels-results-title">Hotel results</h2>
+            <label className="hotels-category-filter">
+              Category order
+              <select
+                aria-label="Hotel category order"
+                value={categoryOrder}
+                onChange={updateCategoryOrder}
+              >
+                <option value="asc">Low to high</option>
+                <option value="desc">High to low</option>
+              </select>
+            </label>
+          </div>
           <div className="hotels-results-list">
             {hotels.map((hotel, index) => (
               <HotelCard

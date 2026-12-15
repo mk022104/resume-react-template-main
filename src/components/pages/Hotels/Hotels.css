@@ -180,6 +180,36 @@
   font-weight: 700;
 }
 
+.hotels-results-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.hotels-results-heading h2 {
+  margin: 0;
+}
+
+.hotels-category-filter {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--theme-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.hotels-category-filter select {
+  min-height: 2.25rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.55rem;
+  background: var(--theme-surface);
+  padding: 0.35rem 0.55rem;
+  color: var(--theme-text);
+  font: inherit;
+}
+
 .hotels-results-list {
   display: grid;
   gap: 0.9rem;

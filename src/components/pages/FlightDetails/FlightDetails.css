@@ -381,6 +381,24 @@
   font-size: 0.75rem;
 }
 
+.flight-price-filter {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--theme-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.flight-price-filter select {
+  min-height: 2.25rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.55rem;
+  background: var(--theme-surface);
+  padding: 0.35rem 0.55rem;
+  color: var(--theme-text);
+  font: inherit;
+}
+
 .flight-validity {
   margin: -0.3rem 0 0.8rem;
   color: var(--theme-muted);
