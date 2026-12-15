@@ -39,6 +39,7 @@ const numberOrNull = (value) => {
 };
 
 const normalizeGraph = (graph) => (Array.isArray(graph) ? graph : [])
+  .filter((point) => point && typeof point === 'object')
   .map((point) => ({
     timestamp: point.date || null,
     close: numberOrNull(point.price ?? point.extracted_price),

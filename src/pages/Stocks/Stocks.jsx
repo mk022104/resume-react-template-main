@@ -103,11 +103,17 @@ const MoverList = ({ title, items = [], valueKey = 'percent_change', volume = fa
 
 const FinanceDetails = ({ stock }) => {
   const stats = Array.isArray(stock.knowledgeGraph?.key_stats?.stats)
-    ? stock.knowledgeGraph.key_stats.stats
+    ? stock.knowledgeGraph.key_stats.stats.filter((stat) => stat && typeof stat === 'object')
     : [];
-  const about = Array.isArray(stock.knowledgeGraph?.about) ? stock.knowledgeGraph.about : [];
-  const financials = Array.isArray(stock.financials) ? stock.financials : [];
-  const news = Array.isArray(stock.newsResults) ? stock.newsResults : [];
+  const about = Array.isArray(stock.knowledgeGraph?.about)
+    ? stock.knowledgeGraph.about.filter((section) => section && typeof section === 'object')
+    : [];
+  const financials = Array.isArray(stock.financials)
+    ? stock.financials.filter((statement) => statement && typeof statement === 'object')
+    : [];
+  const news = Array.isArray(stock.newsResults)
+    ? stock.newsResults.filter((item) => item && typeof item === 'object')
+    : [];
 
   return (
     <div className="stock-finance-details">
@@ -115,7 +121,7 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section">
           <div className="stock-section-heading"><p className="stocks-eyebrow">Key metrics</p><h3>Market statistics</h3></div>
           <dl className="stock-data-grid stock-data-grid--details">
-            {stats.map((stat) => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value || '—'}</dd></div>)}
+            {stats.map((stat, index) => <div key={stat.label || `stat-${index}`}><dt>{stat.label || 'Metric'}</dt><dd>{stat.value || '—'}</dd></div>)}
           </dl>
         </section>
       )}
@@ -123,21 +129,21 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section" key={section.title}>
           <div className="stock-section-heading"><p className="stocks-eyebrow">Company profile</p><h3>{section.title}</h3></div>
           {section.description?.snippet && <p className="stock-about">{section.description.snippet}</p>}
-          {Array.isArray(section.info) && section.info.length > 0 && (
+          {Array.isArray(section.info) && section.info.filter(Boolean).length > 0 && (
             <dl className="stock-data-grid stock-data-grid--details">
-              {section.info.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value || '—'}</dd></div>)}
+              {section.info.filter((item) => item && typeof item === 'object').map((item, index) => <div key={item.label || `info-${index}`}><dt>{item.label || 'Info'}</dt><dd>{item.value || '—'}</dd></div>)}
             </dl>
           )}
         </section>
       ))}
-      {financials.map((statement) => (
-        <section className="stock-detail-section" key={statement.title}>
+      {financials.map((statement, statementIndex) => (
+        <section className="stock-detail-section" key={statement.title || `financials-${statementIndex}`}>
           <div className="stock-section-heading"><p className="stocks-eyebrow">Financials</p><h3>{statement.title}</h3></div>
           <div className="stock-financials">
-            {(Array.isArray(statement.results) ? statement.results : []).map((period) => (
-              <div className="stock-financial-period" key={`${period.date}-${period.period_type}`}>
+            {(Array.isArray(statement.results) ? statement.results : []).filter(Boolean).map((period, periodIndex) => (
+              <div className="stock-financial-period" key={`${period.date || periodIndex}-${period.period_type || 'period'}`}>
                 <strong>{period.date} · {period.period_type}</strong>
-                {(Array.isArray(period.table) ? period.table : []).map((row) => <div className="stock-financial-row" key={row.title}><span>{row.title}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
+                {(Array.isArray(period.table) ? period.table : []).filter((row) => row && typeof row === 'object').map((row, rowIndex) => <div className="stock-financial-row" key={row.title || `row-${rowIndex}`}><span>{row.title || 'Metric'}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
               </div>
             ))}
           </div>
