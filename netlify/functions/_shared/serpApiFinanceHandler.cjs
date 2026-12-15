@@ -1,4 +1,5 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
+const SERPAPI_MARKETS_URL = 'https://serpapi.com/search.json';
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 const WINDOWS = new Set(['1D', '5D', '1M', '3M', '6M', 'YTD', '1Y', '5Y', 'MAX']);
 const NASDAQ_SYMBOLS = new Set([
@@ -137,6 +138,30 @@ const callFinance = async (query, window, apiKey) => {
   return data;
 };
 
+const callFinanceMarkets = async (apiKey) => {
+  const url = new URL(SERPAPI_MARKETS_URL);
+  url.searchParams.set('engine', 'google_finance_markets');
+  url.searchParams.set('trend', 'indexes');
+  url.searchParams.set('hl', 'en');
+  url.searchParams.set('gl', 'us');
+  url.searchParams.set('api_key', apiKey);
+
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw Object.assign(new Error('SerpApi Google Finance Markets could not be reached.'), { status: 502 });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.error) {
+    throw Object.assign(
+      new Error(data?.error || `SerpApi returned an error (${response.status}).`),
+      { status: response.status >= 400 ? response.status : 502, data },
+    );
+  }
+  return data;
+};
+
 const handleSerpApiFinanceRequest = async ({ method, query, body }) => {
   if (method !== 'GET' && method !== 'POST') return jsonError(405, 'Method not allowed.');
 
@@ -146,6 +171,24 @@ const handleSerpApiFinanceRequest = async ({ method, query, body }) => {
   }
 
   const request = method === 'GET' ? query || {} : body || {};
+  if (request.view === 'movers') {
+    try {
+      const data = await callFinanceMarkets(apiKey);
+      const summary = {
+        stock: 'MARKETS',
+        title: 'Market indexes',
+        exchange: 'US markets',
+        currency: 'USD',
+        date: data?.search_metadata?.processed_at || null,
+      };
+      return {
+        status: 200,
+        body: normalizeFinanceResponse({ ...data, summary }, 'MARKETS', '1D'),
+      };
+    } catch (error) {
+      return jsonError(error.status || 502, error.message);
+    }
+  }
   const symbol = normalizeSymbol(request.symbol || request.q || (request.view === 'movers' ? 'SPY' : ''));
   if (!SYMBOL_PATTERN.test(symbol)) {
     return jsonError(400, 'Enter a valid stock symbol, such as AAPL or TSLA.');

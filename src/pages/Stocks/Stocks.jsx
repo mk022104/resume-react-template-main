@@ -19,6 +19,14 @@ const formatPercent = (value) => (
   Number.isFinite(value) ? `${value > 0 ? '+' : ''}${formatNumber(value)}%` : '—'
 );
 
+const displayValue = (value, fallback = '—') => {
+  if (typeof value === 'string' || typeof value === 'number') return value;
+  if (value && typeof value === 'object') {
+    return value.value || value.name || value.title || fallback;
+  }
+  return fallback;
+};
+
 const formatTimestamp = (value) => {
   if (!value) return 'Unavailable';
   const date = new Date(value);
@@ -88,8 +96,8 @@ const MoverList = ({ title, items = [], valueKey = 'percent_change', volume = fa
     {items.length ? (
       <ol>
         {items.map((item) => (
-          <li key={item.symbol}>
-            <strong>{item.symbol}</strong>
+          <li key={displayValue(item.symbol, 'symbol')}>
+            <strong>{displayValue(item.symbol, '—')}</strong>
             {volume ? (
               <span>{formatNumber(item.volume, 0)} volume</span>
             ) : (
@@ -124,29 +132,29 @@ const FinanceDetails = ({ stock }) => {
         <section className="stock-detail-section">
           <div className="stock-section-heading"><p className="stocks-eyebrow">Key metrics</p><h3>Market statistics</h3></div>
           <dl className="stock-data-grid stock-data-grid--details">
-            {stats.map((stat, index) => <div key={stat.label || `stat-${index}`}><dt>{stat.label || 'Metric'}</dt><dd>{stat.value || '—'}</dd></div>)}
+            {stats.map((stat, index) => <div key={displayValue(stat.label, `stat-${index}`)}><dt>{displayValue(stat.label, 'Metric')}</dt><dd>{displayValue(stat.value)}</dd></div>)}
           </dl>
         </section>
       )}
       {about.map((section) => (
-        <section className="stock-detail-section" key={section.title}>
-          <div className="stock-section-heading"><p className="stocks-eyebrow">Company profile</p><h3>{section.title}</h3></div>
-          {section.description?.snippet && <p className="stock-about">{section.description.snippet}</p>}
+        <section className="stock-detail-section" key={displayValue(section.title, 'company-profile')}>
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Company profile</p><h3>{displayValue(section.title, 'Company')}</h3></div>
+          {section.description?.snippet && <p className="stock-about">{displayValue(section.description.snippet)}</p>}
           {Array.isArray(section.info) && section.info.filter(Boolean).length > 0 && (
             <dl className="stock-data-grid stock-data-grid--details">
-              {section.info.filter((item) => item && typeof item === 'object').map((item, index) => <div key={item.label || `info-${index}`}><dt>{item.label || 'Info'}</dt><dd>{item.value || '—'}</dd></div>)}
+              {section.info.filter((item) => item && typeof item === 'object').map((item, index) => <div key={displayValue(item.label, `info-${index}`)}><dt>{displayValue(item.label, 'Info')}</dt><dd>{displayValue(item.value)}</dd></div>)}
             </dl>
           )}
         </section>
       ))}
       {financials.map((statement, statementIndex) => (
-        <section className="stock-detail-section" key={statement.title || `financials-${statementIndex}`}>
-          <div className="stock-section-heading"><p className="stocks-eyebrow">Financials</p><h3>{statement.title}</h3></div>
+        <section className="stock-detail-section" key={displayValue(statement.title, `financials-${statementIndex}`)}>
+          <div className="stock-section-heading"><p className="stocks-eyebrow">Financials</p><h3>{displayValue(statement.title, 'Financial statement')}</h3></div>
           <div className="stock-financials">
             {(Array.isArray(statement.results) ? statement.results : []).filter(Boolean).map((period, periodIndex) => (
-              <div className="stock-financial-period" key={`${period.date || periodIndex}-${period.period_type || 'period'}`}>
-                <strong>{period.date} · {period.period_type}</strong>
-                {(Array.isArray(period.table) ? period.table : []).filter((row) => row && typeof row === 'object').map((row, rowIndex) => <div className="stock-financial-row" key={row.title || `row-${rowIndex}`}><span>{row.title || 'Metric'}</span><span>{row.value} {row.change ? `(${row.change})` : ''}</span></div>)}
+              <div className="stock-financial-period" key={`${displayValue(period.date, periodIndex)}-${displayValue(period.period_type, 'period')}`}>
+                <strong>{displayValue(period.date)} · {displayValue(period.period_type, 'period')}</strong>
+                {(Array.isArray(period.table) ? period.table : []).filter((row) => row && typeof row === 'object').map((row, rowIndex) => <div className="stock-financial-row" key={displayValue(row.title, `row-${rowIndex}`)}><span>{displayValue(row.title, 'Metric')}</span><span>{displayValue(row.value)} {row.change ? `(${displayValue(row.change)})` : ''}</span></div>)}
               </div>
             ))}
           </div>
@@ -157,9 +165,9 @@ const FinanceDetails = ({ stock }) => {
           <div className="stock-section-heading"><p className="stocks-eyebrow">Latest coverage</p><h3>News</h3></div>
           <div className="stock-news-grid">
             {news.map((item) => (
-              <a className="stock-news-card" href={item.link} key={item.link || item.title} rel="noreferrer" target="_blank">
-                <strong>{item.title || item.snippet || 'Market news'}</strong>
-                <span>{item.source || 'Source'} · {item.date || ''}</span>
+              <a className="stock-news-card" href={typeof item.link === 'string' ? item.link : undefined} key={item.link || item.title} rel="noreferrer" target="_blank">
+                <strong>{displayValue(item.title || item.snippet, 'Market news')}</strong>
+                <span>{displayValue(item.source, 'Source')} · {displayValue(item.date, '')}</span>
               </a>
             ))}
           </div>
@@ -379,8 +387,8 @@ const Stocks = () => {
         <section className="stock-result" aria-live="polite">
           <div className="stock-result-heading">
             <div>
-            <p className="stocks-eyebrow">Google Finance · {stock.exchange || 'Market data'}</p>
-              <h2>{stock.title || stock.symbol}</h2>
+            <p className="stocks-eyebrow">Google Finance · {displayValue(stock.exchange, 'Market data')}</p>
+              <h2>{displayValue(stock.title || stock.symbol, 'Stock')}</h2>
             </div>
             <div className="stock-price-block">
               <strong>{formatCurrency(stock.price)}</strong>
@@ -399,9 +407,9 @@ const Stocks = () => {
               <dl className="stock-data-grid">
                 <div><dt>Previous close</dt><dd>{formatCurrency(stock.previousClose)}</dd></div>
                 <div><dt>Change</dt><dd className={changeClass}>{formatCurrency(stock.change)} ({formatPercent(stock.changePercent)})</dd></div>
-                <div><dt>Currency</dt><dd>{stock.currency || 'USD'}</dd></div>
-                <div><dt>Exchange</dt><dd>{stock.exchange || '—'}</dd></div>
-                <div><dt>Market</dt><dd>{stock.market || '—'}</dd></div>
+                <div><dt>Currency</dt><dd>{displayValue(stock.currency, 'USD')}</dd></div>
+                <div><dt>Exchange</dt><dd>{displayValue(stock.exchange)}</dd></div>
+                <div><dt>Market</dt><dd>{displayValue(stock.market)}</dd></div>
                 <div><dt>Data source</dt><dd>Google Finance</dd></div>
               </dl>
               <p className="stock-updated">Updated {formatTimestamp(stock.updatedAt || stock.fetchedAt)} · Delayed market data</p>
