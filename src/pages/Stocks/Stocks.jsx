@@ -46,16 +46,19 @@ const STOCK_SUGGESTIONS = [
 const DEFAULT_STOCK_SYMBOL = 'AAPL';
 
 const StockChart = ({ bars }) => {
-  if (!bars.length) return <p className="stocks-message">No historical bars are available for this range.</p>;
+  const safeBars = Array.isArray(bars)
+    ? bars.filter((bar) => bar && Number.isFinite(bar.close))
+    : [];
+  if (!safeBars.length) return <p className="stocks-message">No historical bars are available for this range.</p>;
   const width = 760;
   const height = 260;
   const padding = 24;
-  const prices = bars.map((bar) => bar.close);
+  const prices = safeBars.map((bar) => bar.close);
   const min = Math.min(...prices);
   const max = Math.max(...prices);
   const spread = max - min || 1;
-  const points = bars.map((bar, index) => {
-    const x = padding + (index / Math.max(1, bars.length - 1)) * (width - padding * 2);
+  const points = safeBars.map((bar, index) => {
+    const x = padding + (index / Math.max(1, safeBars.length - 1)) * (width - padding * 2);
     const y = height - padding - ((bar.close - min) / spread) * (height - padding * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
@@ -71,9 +74,9 @@ const StockChart = ({ bars }) => {
         <polyline fill="none" points={points} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="stock-chart-labels">
-        <span>{bars[0].timestamp?.slice(0, 10) || 'Start'}</span>
+        <span>{safeBars[0].timestamp?.slice(0, 10) || 'Start'}</span>
         <strong>${formatNumber(prices[prices.length - 1])}</strong>
-        <span>{bars[bars.length - 1].timestamp?.slice(0, 10) || 'Latest'}</span>
+        <span>{safeBars[safeBars.length - 1].timestamp?.slice(0, 10) || 'Latest'}</span>
       </div>
     </div>
   );
@@ -234,7 +237,7 @@ const Stocks = () => {
     getStockBars(requestedSymbol, chartRange, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) {
-          setBars(data.bars || []);
+          setBars(Array.isArray(data?.bars) ? data.bars : []);
           setChartStatus('success');
         }
       })
