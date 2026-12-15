@@ -102,9 +102,11 @@ const getHotelName = (hotel) =>
 const getHotelPrice = (hotel) => {
   const value = hotel?.nightly_price ?? hotel?.price_per_night ?? hotel?.price;
   const amount = value && typeof value === 'object'
-    ? value.amount ?? value.value ?? value.total
+    ? value.amount ?? value.value ?? value.total ?? value.extracted_lowest
     : value;
-  const price = Number(amount);
+  const price = typeof amount === 'string'
+    ? Number(amount.replace(/[^\d.-]/g, ''))
+    : Number(amount);
   return Number.isFinite(price) ? price : null;
 };
 
