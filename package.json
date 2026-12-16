@@ -53,6 +53,7 @@
     "lint": "eslint src --ext .js,.jsx",
     "lint:components": "eslint src/components --ext .js,.jsx",
     "security:scan": "node scripts/security-scan.js",
+    "quality:score": "node scripts/code-quality-score.js",
     "prepare": "husky",
     "eject": "react-scripts eject",
     "netlify:dev": "npm start"
