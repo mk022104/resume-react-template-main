@@ -30,6 +30,51 @@ describe('OpenTripMap Places API handler', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('finds nearby fuel stations and returns mapped fuel prices', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          elements: [
+            {
+              type: 'node',
+              id: 44,
+              lat: 35.701,
+              lon: -78.801,
+              tags: {
+                name: 'Main Street Fuel',
+                brand: 'Example Fuel',
+                'addr:housenumber': '10',
+                'addr:street': 'Main Street',
+                'fuel:diesel:price': '3.49',
+                'fuel:octane_95:price': '$3.29',
+                opening_hours: '24/7',
+              },
+            },
+          ],
+        }),
+    });
+
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: { action: 'gasStations', latitude: 35.7, longitude: -78.8 },
+    });
+    const [requestUrl, requestOptions] = global.fetch.mock.calls[0];
+    const query = new URLSearchParams(requestOptions.body).get('data');
+
+    expect(result.status).toBe(200);
+    expect(result.body[0]).toEqual(
+      expect.objectContaining({
+        name: 'Main Street Fuel',
+        address: '10 Main Street',
+        prices: { diesel: '3.49', regular: '$3.29' },
+      })
+    );
+    expect(requestUrl).toBe('https://overpass-api.de/api/interpreter');
+    expect(query).toContain('around:1609,35.7,-78.8');
+    expect(query).toContain('["amenity"="fuel"]');
+  });
+
   it('searches around browser coordinates and ranks popular places first', async () => {
     global.fetch.mockResolvedValue({
       ok: true,

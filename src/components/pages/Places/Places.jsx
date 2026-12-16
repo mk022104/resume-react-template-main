@@ -8,6 +8,7 @@ const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 
 const CATEGORIES = [
   { id: 'all', label: 'All places' },
+  { id: 'gas-stations', label: 'Gas Stations', terms: [] },
   {
     id: 'attractions',
     label: 'Attractions',
@@ -102,6 +103,16 @@ const getNearbyPlaces = async (coordinates, radiusMiles, signal) => {
   return data.filter((place) => place?.xid);
 };
 
+const getGasStations = async (coordinates, radiusMiles, signal) => {
+  const data = await requestPlaces(
+    'gasStations',
+    { ...coordinates, radiusMiles },
+    signal
+  );
+  if (!Array.isArray(data)) throw new Error('Fuel station results were incomplete.');
+  return data;
+};
+
 const formatDistance = (distance) => {
   if (!Number.isFinite(distance)) return '';
   return distance < 1000
@@ -169,10 +180,68 @@ const getOpenStreetMapElementUrl = (place) =>
     ? `https://www.openstreetmap.org/${place.type}/${place.id}`
     : '';
 
+const formatFuelPrice = (value) => {
+  if (value === null || value === undefined || value === '') return '';
+  const text = String(value).trim();
+  return text.match(/^[$€£]/) ? text : text.match(/^\d+(?:\.\d+)?$/) ? `$${text}` : text;
+};
+
+const GasStationCard = ({ station }) => {
+  const mapUrl = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
+    station.latitude
+  )}&mlon=${encodeURIComponent(station.longitude)}#map=16/${encodeURIComponent(
+    station.latitude
+  )}/${encodeURIComponent(station.longitude)}`;
+  const prices = Object.entries(station.prices || {}).filter(([, value]) => value);
+  return (
+    <article className="place-card gas-station-card">
+      <div className="place-card-content">
+        <div className="place-card-topline">
+          <span className="place-rating">Fuel station</span>
+          {formatDistance(station.distanceMeters) ? (
+            <span className="place-distance">{formatDistance(station.distanceMeters)}</span>
+          ) : null}
+        </div>
+        <div className="place-card-summary">
+          <div className="gas-station-icon" aria-hidden="true">⛽</div>
+          <div className="place-card-main">
+            <h3>{station.name}</h3>
+            {station.address ? <p className="gas-station-address">{station.address}</p> : null}
+            {station.brand && station.brand !== station.name ? (
+              <p className="gas-station-address">{station.brand}</p>
+            ) : null}
+          </div>
+        </div>
+        <div className="gas-prices" aria-label="Available fuel prices">
+          <strong>Available prices</strong>
+          {prices.length ? (
+            <ul>
+              {prices.map(([grade, value]) => (
+                <li key={grade}><span>{grade}</span><b>{formatFuelPrice(value)}</b></li>
+              ))}
+            </ul>
+          ) : <p>Price not listed in OpenStreetMap</p>}
+          {station.priceUpdated ? <small>Updated {station.priceUpdated}</small> : null}
+        </div>
+        <div className="place-card-actions">
+          <a className="place-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
+            View on OpenStreetMap <span aria-hidden="true">↗</span>
+          </a>
+          {station.osmUrl ? <a className="place-details-toggle" href={station.osmUrl} target="_blank" rel="noopener noreferrer">Station details</a> : null}
+        </div>
+      </div>
+    </article>
+  );
+};
+
 const Places = () => {
   const [status, setStatus] = useState('locating');
   const [coordinates, setCoordinates] = useState(null);
   const [places, setPlaces] = useState([]);
+  const [gasStations, setGasStations] = useState([]);
+  const [gasStationsCoordinates, setGasStationsCoordinates] = useState(null);
+  const [gasStationsLoading, setGasStationsLoading] = useState(false);
+  const [gasStationsError, setGasStationsError] = useState('');
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
@@ -198,6 +267,9 @@ const Places = () => {
     setStatus('locating');
     setCoordinates(null);
     setPlaces([]);
+    setGasStations([]);
+    setGasStationsCoordinates(null);
+    setGasStationsError('');
     setCategory('all');
     setErrorMessage('');
     setCanEnterCoordinates(false);
@@ -257,6 +329,9 @@ const Places = () => {
     radiusMilesRef.current = nextRadiusMiles;
     setRadiusMiles(nextRadiusMiles);
     setCategory('all');
+    setGasStations([]);
+    setGasStationsCoordinates(null);
+    setGasStationsError('');
 
     if (!coordinates) return;
 
@@ -274,6 +349,27 @@ const Places = () => {
     } catch (error) {
       setErrorMessage(error.message);
       setStatus('error');
+    }
+  };
+
+  const handleCategoryChange = async (nextCategory) => {
+    setCategory(nextCategory);
+    if (nextCategory !== 'gas-stations' || !coordinates) return;
+    const isCurrent = gasStationsCoordinates &&
+      gasStationsCoordinates.latitude === coordinates.latitude &&
+      gasStationsCoordinates.longitude === coordinates.longitude &&
+      gasStationsCoordinates.radiusMiles === radiusMiles;
+    if (isCurrent || gasStationsLoading) return;
+    setGasStationsLoading(true);
+    setGasStationsError('');
+    try {
+      const stations = await getGasStations(coordinates, radiusMiles);
+      setGasStations(stations);
+      setGasStationsCoordinates({ ...coordinates, radiusMiles });
+    } catch (error) {
+      setGasStationsError(error.message);
+    } finally {
+      setGasStationsLoading(false);
     }
   };
 
@@ -425,12 +521,16 @@ const Places = () => {
 
   const activeCategory = CATEGORIES.find((item) => item.id === category);
   const filteredPlaces =
-    category === 'all'
+    category === 'gas-stations'
+      ? []
+      : category === 'all'
       ? places
       : places.filter((place) => {
           const kinds = getKinds(place).join(',').toLowerCase();
           return activeCategory.terms.some((term) => kinds.includes(term));
         });
+  const filteredGasStations = category === 'gas-stations' ? gasStations : [];
+  const resultCount = category === 'gas-stations' ? filteredGasStations.length : filteredPlaces.length;
 
   return (
     <section className="places-page" aria-labelledby="places-title">
@@ -564,8 +664,8 @@ const Places = () => {
               ) : null}
             </div>
             <span className="places-result-count">
-              {filteredPlaces.length}{' '}
-              {filteredPlaces.length === 1 ? 'place' : 'places'}
+              {resultCount}{' '}
+              {resultCount === 1 ? 'place' : 'places'}
             </span>
           </div>
 
@@ -582,14 +682,22 @@ const Places = () => {
                 type="button"
                 key={item.id}
                 aria-pressed={category === item.id}
-                onClick={() => setCategory(item.id)}
+                onClick={() => handleCategoryChange(item.id)}
               >
                 {item.label}
               </button>
             ))}
           </div>
 
-          {filteredPlaces.length ? (
+          {category === 'gas-stations' && gasStationsLoading ? (
+            <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding gas stations near you…</p></div>
+          ) : gasStationsError && category === 'gas-stations' ? (
+            <div className="places-empty-state"><h3>Gas stations could not be loaded</h3><p>{gasStationsError}</p></div>
+          ) : category === 'gas-stations' && filteredGasStations.length ? (
+            <div className="places-grid">
+              {filteredGasStations.map((station) => <GasStationCard key={station.xid} station={station} />)}
+            </div>
+          ) : filteredPlaces.length ? (
             <div className="places-grid">
               {filteredPlaces.map((place) => {
                 const isExpanded = expandedPlaceId === place.xid;
@@ -809,12 +917,16 @@ const Places = () => {
             <div className="places-empty-state">
               <span aria-hidden="true">⌖</span>
               <h3>
-                {places.length
+                {category === 'gas-stations'
+                  ? 'No gas stations found nearby'
+                  : places.length
                   ? 'No places in this category'
                   : 'No popular places found nearby'}
               </h3>
               <p>
-                {places.length
+                {category === 'gas-stations'
+                  ? 'Try a larger search radius or another area.'
+                  : places.length
                   ? 'Try another category to see more places.'
                   : 'Try refreshing your location or exploring another area.'}
               </p>

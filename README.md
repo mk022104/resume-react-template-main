@@ -76,6 +76,16 @@ Run the app with `npm start` (Netlify Dev) so `/api/restaurants` reaches the
 server function. `npm run start:app` serves only the React client and cannot
 reach the server-side TomTom restaurant proxy.
 
+## Gas station search
+
+The **Places to Visit** page includes a **Gas Stations** category. Selecting it
+queries OpenStreetMap Overpass with the current browser or manually entered
+latitude/longitude and search radius. Station cards include mapped fuel prices
+when available (for example diesel, regular, premium, E85, or LPG); stations
+without a mapped price are labeled accordingly. OpenStreetMap fuel prices are
+community-maintained and should be treated as informational, not guaranteed
+current prices.
+
 ## Optional traffic analytics
 
 ## Stock details via SerpApi Google Finance

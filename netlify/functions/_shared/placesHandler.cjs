@@ -6,6 +6,20 @@ const MAX_RADIUS_MILES = 100;
 const METERS_PER_MILE = 1609.344;
 const OSM_MATCH_RADIUS_METERS = 120;
 const OVERPASS_TIMEOUT_MS = 15000;
+const FUEL_PRICE_TAGS = {
+  diesel: ['fuel:diesel:price', 'price:diesel', 'diesel:price'],
+  regular: [
+    'fuel:octane_87:price',
+    'fuel:octane_91:price',
+    'fuel:octane_95:price',
+    'fuel:regular:price',
+    'price:regular',
+  ],
+  premium: ['fuel:octane_98:price', 'fuel:premium:price', 'price:premium'],
+  midgrade: ['fuel:octane_89:price', 'fuel:midgrade:price', 'price:midgrade'],
+  e85: ['fuel:e85:price', 'price:e85'],
+  lpg: ['fuel:lpg:price', 'price:lpg'],
+};
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -157,6 +171,38 @@ const findOpenStreetMapPlace = (elements, name, coordinates) => {
   return candidates[0]?.place || null;
 };
 
+const getFuelPrices = (tags) =>
+  Object.entries(FUEL_PRICE_TAGS).reduce((prices, [grade, keys]) => {
+    const key = keys.find((candidate) => typeof tags[candidate] === 'string');
+    if (key) prices[grade] = tags[key];
+    return prices;
+  }, {});
+
+const getFuelStation = (element, origin) => {
+  const location = getElementCoordinates(element);
+  if (!location) return null;
+  const tags = element.tags || {};
+  const prices = getFuelPrices(tags);
+  return {
+    xid: `osm-${element.type}-${element.id}`,
+    type: element.type,
+    id: element.id,
+    name: tags.name || tags.brand || tags.operator || 'Fuel station',
+    brand: tags.brand || null,
+    operator: tags.operator || null,
+    address: [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']]
+      .filter(Boolean)
+      .join(' ') || null,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    distanceMeters: getDistanceInMeters(origin, location),
+    openingHours: tags.opening_hours || null,
+    prices,
+    priceUpdated: tags['fuel:price:date'] || tags['price:date'] || null,
+    osmUrl: `https://www.openstreetmap.org/${element.type}/${element.id}`,
+  };
+};
+
 const handlePlacesRequest = async ({ method, body }) => {
   if (method !== 'POST') {
     return jsonError(405, 'Method not allowed.');
@@ -180,6 +226,39 @@ const handlePlacesRequest = async ({ method, body }) => {
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return jsonError(400, 'A request body is required.');
+  }
+
+  if (body.action === 'gasStations') {
+    const { latitude, longitude } = body;
+    const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 ||
+      longitude < -180 || longitude > 180 ||
+      typeof radiusMiles !== 'number' ||
+      !Number.isFinite(radiusMiles) ||
+      radiusMiles < MIN_RADIUS_MILES || radiusMiles > MAX_RADIUS_MILES
+    ) {
+      return jsonError(400, 'Valid coordinates and a radius between 1 and 100 miles are required.');
+    }
+
+    const query = [
+      '[out:json][timeout:12];',
+      `nwr(around:${Math.round(radiusMiles * METERS_PER_MILE)},${latitude},${longitude})["amenity"="fuel"];`,
+      'out center tags;',
+    ].join('');
+    const result = await requestOverpass(query);
+    if (result.status !== 200) return result;
+    return {
+      status: 200,
+      body: result.body.elements
+        .map((element) => getFuelStation(element, { latitude, longitude }))
+        .filter(Boolean)
+        .sort((first, second) => first.distanceMeters - second.distanceMeters),
+    };
   }
 
   if (body.action === 'osmDetails') {

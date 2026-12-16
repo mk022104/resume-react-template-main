@@ -158,6 +158,51 @@ describe('Places', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('loads gas stations for the current coordinates and shows available prices', async () => {
+    getCurrentPosition.mockImplementation((success) =>
+      success({ coords: { latitude: 35.7, longitude: -78.8 } })
+    );
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(nearbyResults),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve([
+            {
+              xid: 'osm-node-44',
+              name: 'Main Street Fuel',
+              latitude: 35.701,
+              longitude: -78.801,
+              distanceMeters: 120,
+              prices: { regular: '3.29', diesel: '3.49' },
+            },
+          ]),
+      });
+
+    render(<Places />);
+    await screen.findByText('City History Museum');
+    fireEvent.click(screen.getByRole('button', { name: 'Gas Stations' }));
+
+    expect(await screen.findByText('Main Street Fuel')).toBeInTheDocument();
+    expect(screen.getByText('regular')).toBeInTheDocument();
+    expect(screen.getByText('$3.29')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/places',
+      expect.objectContaining({
+        body: JSON.stringify({
+          action: 'gasStations',
+          latitude: 35.7,
+          longitude: -78.8,
+          radiusMiles: 1,
+        }),
+      })
+    );
+  });
+
   it('reuses saved browser coordinates without requesting location again', async () => {
     localStorage.setItem(
       'portfolio_theme_location',
