@@ -104,7 +104,7 @@ const chatHandler = async (req) => {
 
     const response = await promiseWithTimeout(
       ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: message,
         config: {
           systemInstruction: PORTFOLIO_SYSTEM_PROMPT,
