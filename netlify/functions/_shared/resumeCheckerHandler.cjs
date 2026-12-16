@@ -34,8 +34,8 @@ const handleResumeCheckerRequest = async ({ method, body }) => {
   }
 
   const prompt = `Evaluate this resume against the job description. Return ONLY valid JSON with this shape:
-{"overallScore":0,"skillsScore":0,"experienceScore":0,"atsScore":0,"matchedSkills":[],"missingSkills":[],"strengths":[],"recommendations":[],"summary":""}
-Use integer scores from 0 to 100. Do not invent experience. Keep arrays concise.
+{"overallScore":0,"skillsScore":0,"experienceScore":0,"atsScore":0,"matchedSkills":[],"missingSkills":[],"technologyGaps":[],"strengths":[],"recommendations":[],"roleSuggestions":[],"responsibilitySuggestions":[],"summary":""}
+Use integer scores from 0 to 100. Do not invent experience. Keep arrays concise. For technologyGaps, list specific technologies, tools, frameworks, platforms, or certifications in the job description that are missing or not clearly demonstrated in the resume. For roleSuggestions, suggest realistic target roles based on the resume and job description. For responsibilitySuggestions, suggest specific responsibilities the candidate could add only when supported by their actual experience; label suggestions as additions to consider, not facts.
 
 JOB DESCRIPTION:\n${jobDescription}\n\n${resumeText ? `RESUME TEXT:\n${resumeText}` : 'The resume is attached as a document.'}`;
   const parts = [{ text: prompt }];
