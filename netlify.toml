@@ -60,6 +60,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/resume-checker"
+  to = "/.netlify/functions/resume-checker"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

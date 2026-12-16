@@ -7,7 +7,14 @@ const getSerpApiGeminiReply = async (message) => {
   url.searchParams.set('q', message);
   url.searchParams.set('api_key', apiKey);
 
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  let response;
+  try {
+    response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.error) return null;
 
@@ -32,4 +39,8 @@ module.exports = async function chat(req, res) {
   } catch (error) {
     return res.status(502).json({ error: 'Chat AI is temporarily unavailable.' });
   }
+};
+
+module.exports.config = {
+  maxDuration: 30,
 };

@@ -2,6 +2,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "build",
   "framework": "create-react-app",
+  "functions": {
+    "api/chat.js": { "maxDuration": 30 },
+    "api/stocks.js": { "maxDuration": 30 },
+    "api/resume-checker.js": { "maxDuration": 30 }
+  },
   "headers": [
     {
       "source": "/(.*)",

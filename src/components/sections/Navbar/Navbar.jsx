@@ -21,6 +21,7 @@ import Hotels from '../../pages/Hotels/Hotels';
 import Restaurants from '../../pages/Restaurants/Restaurants';
 import News from '../../pages/News/News';
 import Stocks from '../../../pages/Stocks/Stocks';
+import ResumeChecker from '../../../pages/ResumeChecker/ResumeChecker';
 import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
@@ -203,6 +204,7 @@ const Navbar = () => {
           <Route exact path="/restaurants" component={Restaurants} />
           <Route exact path="/news" component={News} />
           <Route exact path="/stocks" component={Stocks} />
+          <Route exact path="/resume-checker" component={ResumeChecker} />
           <Route component={NotFoundPage} />
         </Switch>
       </div>

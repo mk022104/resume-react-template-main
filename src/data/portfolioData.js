@@ -59,6 +59,7 @@ export const portfolioData = {
     { title: 'Restaurants', to: '/restaurants' },
     { title: 'News', to: '/news' },
     { title: 'Stocks', to: '/stocks' },
+    { title: 'Resume Checker', to: '/resume-checker' },
   ],
   routeMetadata: {
     '/about': {
@@ -129,6 +130,10 @@ export const portfolioData = {
       title: 'Stock details | Madhukar Ganga',
       description:
         'View the latest stock market snapshot for a symbol using Alpaca market data.',
+    },
+    '/resume-checker': {
+      title: 'Resume Checker | Madhukar Ganga',
+      description: 'Compare a resume with a job description using an AI-assisted match score and recommendations.',
     },
   },
   about: {
