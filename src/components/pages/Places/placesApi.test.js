@@ -2,11 +2,14 @@ const handlePlacesRequest = require('../../../../netlify/functions/_shared/place
 
 describe('OpenTripMap Places API handler', () => {
   let originalApiKey;
+  let originalSerpApiKey;
   let originalFetch;
 
   beforeEach(() => {
     originalApiKey = process.env.OPENTRIPMAP_API_KEY;
+    originalSerpApiKey = process.env.SERPAPI_GEMINI_API_KEY;
     process.env.OPENTRIPMAP_API_KEY = 'test-opentripmap-key';
+    process.env.SERPAPI_GEMINI_API_KEY = 'test-serpapi-gemini-key';
     originalFetch = global.fetch;
     global.fetch = jest.fn();
   });
@@ -16,6 +19,11 @@ describe('OpenTripMap Places API handler', () => {
       delete process.env.OPENTRIPMAP_API_KEY;
     } else {
       process.env.OPENTRIPMAP_API_KEY = originalApiKey;
+    }
+    if (originalSerpApiKey === undefined) {
+      delete process.env.SERPAPI_GEMINI_API_KEY;
+    } else {
+      process.env.SERPAPI_GEMINI_API_KEY = originalSerpApiKey;
     }
     global.fetch = originalFetch;
   });
@@ -35,21 +43,13 @@ describe('OpenTripMap Places API handler', () => {
       ok: true,
       json: () =>
         Promise.resolve({
-          elements: [
+          local_results: [
             {
-              type: 'node',
-              id: 44,
-              lat: 35.701,
-              lon: -78.801,
-              tags: {
-                name: 'Main Street Fuel',
-                brand: 'Example Fuel',
-                'addr:housenumber': '10',
-                'addr:street': 'Main Street',
-                'fuel:diesel:price': '3.49',
-                'fuel:octane_95:price': '$3.29',
-                opening_hours: '24/7',
-              },
+              place_id: 'place-44',
+              title: 'Main Street Fuel',
+              gps_coordinates: { latitude: 35.701, longitude: -78.801 },
+              thumbnail: 'https://images.example.com/fuel.jpg',
+              description: 'Regular $3.29, diesel $3.49',
             },
           ],
         }),
@@ -59,20 +59,22 @@ describe('OpenTripMap Places API handler', () => {
       method: 'POST',
       body: { action: 'gasStations', latitude: 35.7, longitude: -78.8 },
     });
-    const [requestUrl, requestOptions] = global.fetch.mock.calls[0];
-    const query = new URLSearchParams(requestOptions.body).get('data');
+    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
 
     expect(result.status).toBe(200);
     expect(result.body[0]).toEqual(
       expect.objectContaining({
         name: 'Main Street Fuel',
-        address: '10 Main Street',
-        prices: { diesel: '3.49', regular: '$3.29' },
+        prices: { diesel: '$3.49', regular: '$3.29' },
+        image: 'https://images.example.com/fuel.jpg',
       })
     );
-    expect(requestUrl).toBe('https://overpass-api.de/api/interpreter');
-    expect(query).toContain('around:1609,35.7,-78.8');
-    expect(query).toContain('["amenity"="fuel"]');
+    expect(requestUrl.origin).toBe('https://serpapi.com');
+    expect(requestUrl.pathname).toBe('/search.json');
+    expect(requestUrl.searchParams.get('engine')).toBe('google_maps');
+    expect(requestUrl.searchParams.get('q')).toBe('gas stations');
+    expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
+    expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gemini-key');
   });
 
   it('searches around browser coordinates and ranks popular places first', async () => {

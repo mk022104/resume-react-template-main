@@ -79,12 +79,13 @@ reach the server-side TomTom restaurant proxy.
 ## Gas station search
 
 The **Places to Visit** page includes a **Gas Stations** category. Selecting it
-queries OpenStreetMap Overpass with the current browser or manually entered
-latitude/longitude and search radius. Station cards include mapped fuel prices
-when available (for example diesel, regular, premium, E85, or LPG); stations
-without a mapped price are labeled accordingly. OpenStreetMap fuel prices are
-community-maintained and should be treated as informational, not guaranteed
-current prices.
+queries SerpApi Google Maps with the current browser or manually entered
+latitude/longitude and search radius. Configure `SERPAPI_GEMINI_API_KEY` on the
+server and keep it out of client variables. Station cards show provider images
+and fuel prices when Google returns regular, diesel, premium, E85, LPG, or other
+fuel-grade information; otherwise they show the provider's available price
+information or clearly label prices as unavailable. Prices should be treated as
+informational and may not be current.
 
 ## Optional traffic analytics
 

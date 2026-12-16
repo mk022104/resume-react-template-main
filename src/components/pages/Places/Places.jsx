@@ -193,6 +193,7 @@ const GasStationCard = ({ station }) => {
     station.latitude
   )}/${encodeURIComponent(station.longitude)}`;
   const prices = Object.entries(station.prices || {}).filter(([, value]) => value);
+  const imageUrl = getSecureImageUrl(station.image);
   return (
     <article className="place-card gas-station-card">
       <div className="place-card-content">
@@ -203,7 +204,9 @@ const GasStationCard = ({ station }) => {
           ) : null}
         </div>
         <div className="place-card-summary">
-          <div className="gas-station-icon" aria-hidden="true">⛽</div>
+          {imageUrl ? (
+            <img className="gas-station-image" src={imageUrl} alt={`View of ${station.name}`} loading="lazy" />
+          ) : <div className="gas-station-icon" aria-hidden="true">⛽</div>}
           <div className="place-card-main">
             <h3>{station.name}</h3>
             {station.address ? <p className="gas-station-address">{station.address}</p> : null}
