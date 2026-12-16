@@ -187,7 +187,7 @@ const formatFuelPrice = (value) => {
 };
 
 const GasStationCard = ({ station }) => {
-  const mapUrl = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
+  const mapUrl = station.serpApiUrl || `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
     station.latitude
   )}&mlon=${encodeURIComponent(station.longitude)}#map=16/${encodeURIComponent(
     station.latitude
@@ -228,9 +228,9 @@ const GasStationCard = ({ station }) => {
         </div>
         <div className="place-card-actions">
           <a className="place-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
-            View on OpenStreetMap <span aria-hidden="true">↗</span>
+            View location <span aria-hidden="true">↗</span>
           </a>
-          {station.osmUrl ? <a className="place-details-toggle" href={station.osmUrl} target="_blank" rel="noopener noreferrer">Station details</a> : null}
+          {station.website ? <a className="place-details-toggle" href={station.website} target="_blank" rel="noopener noreferrer">Website</a> : null}
         </div>
       </div>
     </article>

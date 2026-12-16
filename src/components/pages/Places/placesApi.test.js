@@ -7,9 +7,9 @@ describe('OpenTripMap Places API handler', () => {
 
   beforeEach(() => {
     originalApiKey = process.env.OPENTRIPMAP_API_KEY;
-    originalSerpApiKey = process.env.SERPAPI_GEMINI_API_KEY;
+    originalSerpApiKey = process.env.SERPAPI_GAS_API_KEY;
     process.env.OPENTRIPMAP_API_KEY = 'test-opentripmap-key';
-    process.env.SERPAPI_GEMINI_API_KEY = 'test-serpapi-gemini-key';
+    process.env.SERPAPI_GAS_API_KEY = 'test-serpapi-gas-key';
     originalFetch = global.fetch;
     global.fetch = jest.fn();
   });
@@ -21,9 +21,9 @@ describe('OpenTripMap Places API handler', () => {
       process.env.OPENTRIPMAP_API_KEY = originalApiKey;
     }
     if (originalSerpApiKey === undefined) {
-      delete process.env.SERPAPI_GEMINI_API_KEY;
+      delete process.env.SERPAPI_GAS_API_KEY;
     } else {
-      process.env.SERPAPI_GEMINI_API_KEY = originalSerpApiKey;
+      process.env.SERPAPI_GAS_API_KEY = originalSerpApiKey;
     }
     global.fetch = originalFetch;
   });
@@ -50,6 +50,7 @@ describe('OpenTripMap Places API handler', () => {
               gps_coordinates: { latitude: 35.701, longitude: -78.801 },
               thumbnail: 'https://images.example.com/fuel.jpg',
               description: 'Regular $3.29, diesel $3.49',
+              link: 'https://www.google.com/maps/place/Main+Street+Fuel',
             },
           ],
         }),
@@ -71,10 +72,12 @@ describe('OpenTripMap Places API handler', () => {
     );
     expect(requestUrl.origin).toBe('https://serpapi.com');
     expect(requestUrl.pathname).toBe('/search.json');
-    expect(requestUrl.searchParams.get('engine')).toBe('google_maps');
-    expect(requestUrl.searchParams.get('q')).toBe('gas stations');
-    expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
-    expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gemini-key');
+    expect(requestUrl.searchParams.get('engine')).toBe('google');
+    expect(requestUrl.searchParams.get('q')).toBe('gas stations gas prices diesel prices');
+    expect(requestUrl.searchParams.get('lat')).toBe('35.7');
+    expect(requestUrl.searchParams.get('lon')).toBe('-78.8');
+    expect(requestUrl.searchParams.get('radius')).toBe('1609');
+    expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');
   });
 
   it('searches around browser coordinates and ranks popular places first', async () => {

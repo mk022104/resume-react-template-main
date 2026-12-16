@@ -159,7 +159,14 @@ const findOpenStreetMapPlace = (elements, name, coordinates) => {
 };
 
 const getSerpApiFuelPrices = (result) => {
-  const text = [result?.description, result?.snippet, ...(result?.extensions || [])]
+  const text = [
+    result?.description,
+    result?.snippet,
+    result?.price,
+    result?.rich_snippet?.top,
+    result?.rich_snippet?.bottom,
+    ...(result?.extensions || []),
+  ]
     .filter((value) => typeof value === 'string')
     .join(' ');
   const prices = {};
@@ -204,14 +211,6 @@ const handlePlacesRequest = async ({ method, body }) => {
     return jsonError(405, 'Method not allowed.');
   }
 
-  const apiKey = process.env.OPENTRIPMAP_API_KEY;
-  if (!apiKey) {
-    return jsonError(
-      503,
-      'Places is not configured. Set OPENTRIPMAP_API_KEY in your server environment.'
-    );
-  }
-
   if (typeof body === 'string') {
     try {
       body = JSON.parse(body);
@@ -241,25 +240,27 @@ const handlePlacesRequest = async ({ method, body }) => {
       return jsonError(400, 'Valid coordinates and a radius between 1 and 100 miles are required.');
     }
 
-    const apiKey = process.env.SERPAPI_GEMINI_API_KEY;
+    const apiKey = process.env.SERPAPI_GAS_API_KEY;
     if (!apiKey) {
       return jsonError(
         503,
-        'Gas stations are not configured. Set SERPAPI_GEMINI_API_KEY in your server environment.'
+        'Gas stations are not configured. Set SERPAPI_GAS_API_KEY in your server environment.'
       );
     }
     const url = new URL(SERPAPI_URL);
-    url.searchParams.set('engine', 'google_maps');
-    url.searchParams.set('type', 'search');
-    url.searchParams.set('q', 'gas stations');
-    url.searchParams.set('ll', `@${latitude},${longitude},14z`);
+    url.searchParams.set('engine', 'google');
+    url.searchParams.set('q', 'gas stations gas prices diesel prices');
+    url.searchParams.set('lat', String(latitude));
+    url.searchParams.set('lon', String(longitude));
+    url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
+    url.searchParams.set('num', '20');
     url.searchParams.set('hl', 'en');
     url.searchParams.set('api_key', apiKey);
     const result = await requestSerpApi(url.toString(), apiKey);
     if (result.status !== 200) return result;
     return {
       status: 200,
-      body: (result.body.local_results || [])
+      body: (result.body.local_results || result.body.local_map?.local_results || [])
         .map((station) => {
           const location = station.gps_coordinates;
           if (!Number.isFinite(location?.latitude) || !Number.isFinite(location?.longitude)) return null;
@@ -281,14 +282,22 @@ const handlePlacesRequest = async ({ method, body }) => {
             hours: station.hours || null,
             phone: station.phone || null,
             website: station.links?.website || null,
-            serpApiUrl: station.place_id
+            serpApiUrl: station.link || station.maps_link || (station.place_id
               ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${encodeURIComponent(station.place_id)}`
-              : null,
+              : null),
           };
         })
         .filter((station) => station && station.distanceMeters <= radiusMiles * METERS_PER_MILE)
         .sort((first, second) => first.distanceMeters - second.distanceMeters),
     };
+  }
+
+  const apiKey = process.env.OPENTRIPMAP_API_KEY;
+  if (!apiKey) {
+    return jsonError(
+      503,
+      'Places is not configured. Set OPENTRIPMAP_API_KEY in your server environment.'
+    );
   }
 
   if (body.action === 'osmDetails') {
