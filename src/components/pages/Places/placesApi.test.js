@@ -76,6 +76,8 @@ describe('OpenTripMap Places API handler', () => {
     expect(requestUrl.origin).toBe('https://serpapi.com');
     expect(requestUrl.pathname).toBe('/search.json');
     expect(requestUrl.searchParams.get('engine')).toBe('google_maps');
+    expect(requestUrl.searchParams.get('device')).toBe('desktop');
+    expect(requestUrl.searchParams.get('radius')).toBe('1');
     expect(requestUrl.searchParams.get('q')).toBe('gas stations');
     expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
     expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');

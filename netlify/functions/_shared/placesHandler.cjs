@@ -282,6 +282,8 @@ const handlePlacesRequest = async ({ method, body }) => {
     const url = new URL(SERPAPI_URL);
     url.searchParams.set('engine', 'google_maps');
     url.searchParams.set('type', 'search');
+    url.searchParams.set('device', 'desktop');
+    url.searchParams.set('radius', String(Math.round(radiusMiles)));
     url.searchParams.set('q', 'gas stations');
     url.searchParams.set(
       'll',
