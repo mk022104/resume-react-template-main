@@ -83,6 +83,43 @@ describe('OpenTripMap Places API handler', () => {
     expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');
   });
 
+  it('finds grocery stores with the shared Google Maps Search key', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        local_results: [{
+          place_id: 'grocery-1',
+          title: 'Fresh Market',
+          address: '20 Main Street',
+          gps_coordinates: { latitude: 35.701, longitude: -78.801 },
+          rating: 4.6,
+          reviews: 120,
+        }],
+      }),
+    });
+
+    const result = await handlePlacesRequest({
+      method: 'POST',
+      body: {
+        action: 'groceryStores',
+        query: 'Organic & Health Food Stores',
+        latitude: 35.7,
+        longitude: -78.8,
+      },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body[0]).toEqual(expect.objectContaining({
+      name: 'Fresh Market',
+      category: 'Organic & Health Food Stores',
+      rating: 4.6,
+    }));
+    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
+    expect(requestUrl.searchParams.get('engine')).toBe('google_maps');
+    expect(requestUrl.searchParams.get('q')).toBe('Organic & Health Food Stores');
+    expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');
+  });
+
   it('searches around browser coordinates and ranks popular places first', async () => {
     global.fetch.mockResolvedValue({
       ok: true,

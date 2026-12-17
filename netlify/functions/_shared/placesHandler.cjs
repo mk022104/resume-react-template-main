@@ -238,6 +238,28 @@ const getSerpApiFuelStation = (station, origin) => {
   };
 };
 
+const getSerpApiGroceryStore = (store, origin, query) => {
+  const location = store.gps_coordinates;
+  const latitude = Number(location?.latitude);
+  const longitude = Number(location?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  return {
+    xid: `serpapi-grocery-${store.place_id || `${latitude}-${longitude}`}`,
+    name: store.title || query,
+    category: query,
+    address: store.address || null,
+    latitude,
+    longitude,
+    distanceMeters: getDistanceInMeters(origin, { latitude, longitude }),
+    rating: Number.isFinite(Number(store.rating)) ? Number(store.rating) : null,
+    reviewCount: Number.isFinite(Number(store.reviews)) ? Number(store.reviews) : null,
+    imageUrl: store.thumbnail || store.image || null,
+    googleMapsUrl: store.link || null,
+    phone: store.phone || null,
+    openNow: store.hours?.open_now ?? null,
+  };
+};
+
 const handlePlacesRequest = async ({ method, body }) => {
   if (method !== 'POST') {
     return jsonError(405, 'Method not allowed.');
@@ -298,6 +320,48 @@ const handlePlacesRequest = async ({ method, body }) => {
         .map((station) => getSerpApiFuelStation(station, { latitude, longitude }))
         .filter(Boolean)
         .filter((station) => station.distanceMeters <= radiusMiles * METERS_PER_MILE)
+        .sort((first, second) => first.distanceMeters - second.distanceMeters),
+    };
+  }
+
+  if (body.action === 'groceryStores') {
+    const apiKey = process.env.SERPAPI_GAS_API_KEY;
+    if (!apiKey) {
+      return jsonError(
+        503,
+        'Grocery stores are not configured. Set SERPAPI_GAS_API_KEY in the server environment.'
+      );
+    }
+    const { latitude, longitude } = body;
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
+    const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    if (
+      typeof latitude !== 'number' || typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      !query || query.length > 100 || typeof radiusMiles !== 'number' ||
+      !Number.isFinite(radiusMiles) || radiusMiles < MIN_RADIUS_MILES ||
+      radiusMiles > MAX_RADIUS_MILES
+    ) {
+      return jsonError(400, 'A grocery category, valid coordinates, and a radius between 1 and 100 miles are required.');
+    }
+
+    const url = new URL(SERPAPI_URL);
+    url.searchParams.set('engine', 'google_maps');
+    url.searchParams.set('type', 'search');
+    url.searchParams.set('device', 'desktop');
+    url.searchParams.set('radius', String(Math.round(radiusMiles)));
+    url.searchParams.set('q', query);
+    url.searchParams.set('ll', `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`);
+    url.searchParams.set('api_key', apiKey);
+    const result = await requestSerpApi(url.toString(), apiKey);
+    if (result.status !== 200) return result;
+    return {
+      status: 200,
+      body: (Array.isArray(result.body.local_results) ? result.body.local_results : [])
+        .map((store) => getSerpApiGroceryStore(store, { latitude, longitude }, query))
+        .filter(Boolean)
+        .filter((store) => store.distanceMeters <= radiusMiles * METERS_PER_MILE)
         .sort((first, second) => first.distanceMeters - second.distanceMeters),
     };
   }

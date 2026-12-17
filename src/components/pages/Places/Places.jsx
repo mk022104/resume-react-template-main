@@ -9,6 +9,7 @@ const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 const CATEGORIES = [
   { id: 'all', label: 'All places' },
   { id: 'gas-stations', label: 'Gas Stations', terms: [] },
+  { id: 'groceries', label: 'Groceries', terms: [] },
   {
     id: 'attractions',
     label: 'Attractions',
@@ -43,6 +44,19 @@ const CATEGORIES = [
     label: 'Viewpoints',
     terms: ['view_point', 'viewpoint', 'observation_point'],
   },
+];
+
+const GROCERY_SUBCATEGORIES = [
+  'Online Grocery Stores',
+  'Bakeries & Specialty Food Stores',
+  'Discount Grocery Stores',
+  'Wholesale & Bulk Grocery Stores',
+  'Organic & Health Food Stores',
+  'Ethnic & International Grocery Stores',
+  'Supermarkets',
+  'Convenience Stores',
+  'Fruit & Vegetable Stores',
+  'Meat & Seafood Stores',
 ];
 
 const LOCATION_OPTIONS = {
@@ -110,6 +124,16 @@ const getGasStations = async (coordinates, radiusMiles, signal) => {
     signal
   );
   if (!Array.isArray(data)) throw new Error('Fuel station results were incomplete.');
+  return data;
+};
+
+const getGroceryStores = async (coordinates, radiusMiles, query, signal) => {
+  const data = await requestPlaces(
+    'groceryStores',
+    { ...coordinates, radiusMiles, query },
+    signal
+  );
+  if (!Array.isArray(data)) throw new Error('Grocery store results were incomplete.');
   return data;
 };
 
@@ -236,6 +260,33 @@ const GasStationCard = ({ station }) => {
   );
 };
 
+const GroceryStoreCard = ({ store }) => {
+  const mapUrl = store.googleMapsUrl ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.latitude},${store.longitude}`)}`;
+  return (
+    <article className="place-card grocery-store-card">
+      <div className="place-card-content">
+        <div className="place-card-topline">
+          <span className="place-rating">{store.category}</span>
+          {formatDistance(store.distanceMeters) ? <span className="place-distance">{formatDistance(store.distanceMeters)}</span> : null}
+        </div>
+        <div className="place-card-summary">
+          {store.imageUrl ? <img className="gas-station-image" src={store.imageUrl} alt="" loading="lazy" /> : <div className="gas-station-icon" aria-hidden="true">🛒</div>}
+          <div className="place-card-main">
+            <h3>{store.name}</h3>
+            {store.address ? <p className="gas-station-address">{store.address}</p> : null}
+            {store.rating ? <p className="gas-station-address">★ {store.rating}{store.reviewCount ? ` · ${store.reviewCount} reviews` : ''}</p> : null}
+          </div>
+        </div>
+        <div className="place-card-actions">
+          <a className="place-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer">View on Google Maps <span aria-hidden="true">↗</span></a>
+          {store.phone ? <a className="place-details-toggle" href={`tel:${store.phone}`}>Call store</a> : null}
+        </div>
+      </div>
+    </article>
+  );
+};
+
 const Places = () => {
   const [status, setStatus] = useState('locating');
   const [coordinates, setCoordinates] = useState(null);
@@ -244,6 +295,11 @@ const Places = () => {
   const [gasStationsCoordinates, setGasStationsCoordinates] = useState(null);
   const [gasStationsLoading, setGasStationsLoading] = useState(false);
   const [gasStationsError, setGasStationsError] = useState('');
+  const [groceryStores, setGroceryStores] = useState([]);
+  const [groceryStoresCoordinates, setGroceryStoresCoordinates] = useState(null);
+  const [groceryStoresLoading, setGroceryStoresLoading] = useState(false);
+  const [groceryStoresError, setGroceryStoresError] = useState('');
+  const [grocerySubcategory, setGrocerySubcategory] = useState(GROCERY_SUBCATEGORIES[0]);
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
@@ -272,6 +328,10 @@ const Places = () => {
     setGasStations([]);
     setGasStationsCoordinates(null);
     setGasStationsError('');
+    setGroceryStores([]);
+    setGroceryStoresCoordinates(null);
+    setGroceryStoresError('');
+    setGrocerySubcategory(GROCERY_SUBCATEGORIES[0]);
     setCategory('all');
     setErrorMessage('');
     setCanEnterCoordinates(false);
@@ -356,6 +416,10 @@ const Places = () => {
 
   const handleCategoryChange = async (nextCategory) => {
     setCategory(nextCategory);
+    if (nextCategory === 'groceries') {
+      await handleGrocerySubcategoryChange(grocerySubcategory);
+      return;
+    }
     if (nextCategory !== 'gas-stations' || !coordinates) return;
     const isCurrent = gasStationsCoordinates &&
       gasStationsCoordinates.latitude === coordinates.latitude &&
@@ -372,6 +436,28 @@ const Places = () => {
       setGasStationsError(error.message);
     } finally {
       setGasStationsLoading(false);
+    }
+  };
+
+  const handleGrocerySubcategoryChange = async (nextSubcategory) => {
+    setGrocerySubcategory(nextSubcategory);
+    if (!coordinates) return;
+    const isCurrent = groceryStoresCoordinates &&
+      groceryStoresCoordinates.latitude === coordinates.latitude &&
+      groceryStoresCoordinates.longitude === coordinates.longitude &&
+      groceryStoresCoordinates.radiusMiles === radiusMiles &&
+      groceryStoresCoordinates.query === nextSubcategory;
+    if (isCurrent || groceryStoresLoading) return;
+    setGroceryStoresLoading(true);
+    setGroceryStoresError('');
+    try {
+      const stores = await getGroceryStores(coordinates, radiusMiles, nextSubcategory);
+      setGroceryStores(stores);
+      setGroceryStoresCoordinates({ ...coordinates, radiusMiles, query: nextSubcategory });
+    } catch (error) {
+      setGroceryStoresError(error.message);
+    } finally {
+      setGroceryStoresLoading(false);
     }
   };
 
@@ -532,7 +618,8 @@ const Places = () => {
           return activeCategory.terms.some((term) => kinds.includes(term));
         });
   const filteredGasStations = category === 'gas-stations' ? gasStations : [];
-  const resultCount = category === 'gas-stations' ? filteredGasStations.length : filteredPlaces.length;
+  const filteredGroceryStores = category === 'groceries' ? groceryStores : [];
+  const resultCount = category === 'gas-stations' ? filteredGasStations.length : category === 'groceries' ? filteredGroceryStores.length : filteredPlaces.length;
 
   return (
     <section className="places-page" aria-labelledby="places-title">
@@ -691,6 +778,14 @@ const Places = () => {
             ))}
           </div>
 
+          {category === 'groceries' ? (
+            <div className="places-categories places-subcategories" role="group" aria-label="Filter grocery stores by subcategory">
+              {GROCERY_SUBCATEGORIES.map((item) => (
+                <button className={`places-category ${grocerySubcategory === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={grocerySubcategory === item} onClick={() => handleGrocerySubcategoryChange(item)}>{item}</button>
+              ))}
+            </div>
+          ) : null}
+
           {category === 'gas-stations' && gasStationsLoading ? (
             <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding gas stations near you…</p></div>
           ) : gasStationsError && category === 'gas-stations' ? (
@@ -698,6 +793,14 @@ const Places = () => {
           ) : category === 'gas-stations' && filteredGasStations.length ? (
             <div className="places-grid">
               {filteredGasStations.map((station) => <GasStationCard key={station.xid} station={station} />)}
+            </div>
+          ) : category === 'groceries' && groceryStoresLoading ? (
+            <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding {grocerySubcategory.toLowerCase()} near you…</p></div>
+          ) : category === 'groceries' && groceryStoresError ? (
+            <div className="places-empty-state"><h3>Grocery stores could not be loaded</h3><p>{groceryStoresError}</p></div>
+          ) : category === 'groceries' && filteredGroceryStores.length ? (
+            <div className="places-grid">
+              {filteredGroceryStores.map((store) => <GroceryStoreCard key={store.xid} store={store} />)}
             </div>
           ) : filteredPlaces.length ? (
             <div className="places-grid">
