@@ -187,13 +187,12 @@ const formatFuelPrice = (value) => {
 };
 
 const GasStationCard = ({ station }) => {
-  const mapUrl = station.serpApiUrl || `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
-    station.latitude
-  )}&mlon=${encodeURIComponent(station.longitude)}#map=16/${encodeURIComponent(
-    station.latitude
-  )}/${encodeURIComponent(station.longitude)}`;
+  const mapUrl = station.googleMapsUrl ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      `${station.latitude},${station.longitude}`
+    )}`;
+  const imageUrl = getSecureImageUrl(station.imageUrl);
   const prices = Object.entries(station.prices || {}).filter(([, value]) => value);
-  const imageUrl = getSecureImageUrl(station.image);
   return (
     <article className="place-card gas-station-card">
       <div className="place-card-content">
@@ -205,7 +204,7 @@ const GasStationCard = ({ station }) => {
         </div>
         <div className="place-card-summary">
           {imageUrl ? (
-            <img className="gas-station-image" src={imageUrl} alt={`View of ${station.name}`} loading="lazy" />
+            <img className="gas-station-image" src={imageUrl} alt="" loading="lazy" />
           ) : <div className="gas-station-icon" aria-hidden="true">⛽</div>}
           <div className="place-card-main">
             <h3>{station.name}</h3>
@@ -223,14 +222,14 @@ const GasStationCard = ({ station }) => {
                 <li key={grade}><span>{grade}</span><b>{formatFuelPrice(value)}</b></li>
               ))}
             </ul>
-          ) : <p>Price not listed in OpenStreetMap</p>}
+          ) : <p>Price not listed by Google Maps</p>}
           {station.priceUpdated ? <small>Updated {station.priceUpdated}</small> : null}
         </div>
         <div className="place-card-actions">
           <a className="place-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
-            View location <span aria-hidden="true">↗</span>
+            View on Google Maps <span aria-hidden="true">↗</span>
           </a>
-          {station.website ? <a className="place-details-toggle" href={station.website} target="_blank" rel="noopener noreferrer">Website</a> : null}
+          <a className="place-details-toggle" href={mapUrl} target="_blank" rel="noopener noreferrer">Station details</a>
         </div>
       </div>
     </article>

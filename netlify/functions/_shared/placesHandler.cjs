@@ -50,6 +50,33 @@ const requestOpenTripMap = async (url, apiKey) => {
   return { status: 200, body: data };
 };
 
+const requestSerpApi = async (url, apiKey) => {
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    console.error('SerpApi gas station request failed.');
+    return jsonError(502, 'Gas station search could not be reached. Please try again.');
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    return jsonError(502, 'Gas station search returned unreadable data.');
+  }
+
+  if (!response.ok || data?.error) {
+    const apiError = typeof data?.error === 'string' ? data.error : null;
+    return jsonError(
+      502,
+      apiError?.split(apiKey).join('[redacted]') ||
+        `Gas station search returned an error (${response.status}).`
+    );
+  }
+  return { status: 200, body: data };
+};
+
 const requestOverpass = async (query) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
@@ -158,52 +185,57 @@ const findOpenStreetMapPlace = (elements, name, coordinates) => {
   return candidates[0]?.place || null;
 };
 
-const getSerpApiFuelPrices = (result) => {
-  const text = [
-    result?.description,
-    result?.snippet,
-    result?.price,
-    result?.rich_snippet?.top,
-    result?.rich_snippet?.bottom,
-    ...(result?.extensions || []),
-  ]
-    .filter((value) => typeof value === 'string')
-    .join(' ');
-  const prices = {};
-  const grades = [
-    ['diesel', /diesel[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-    ['regular', /(?:regular|unleaded)[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-    ['midgrade', /(?:mid[- ]?grade|plus)[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-    ['premium', /premium[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-    ['e85', /e85[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-    ['lpg', /(?:lpg|propane)[^$€£\d]{0,15}([$€£]?\s?\d+(?:\.\d{1,3})?)/i],
-  ];
-  grades.forEach(([grade, pattern]) => {
-    const match = text.match(pattern);
-    if (match) prices[grade] = match[1].replace(/\s+/g, '');
-  });
-  if (result?.price && !Object.keys(prices).length) prices.price = result.price;
-  return prices;
+const getSearchZoom = (radiusMiles) =>
+  radiusMiles <= 1 ? 14 : radiusMiles <= 10 ? 12 : radiusMiles <= 30 ? 10 : 8;
+
+const getSerpApiFuelPrices = (station) => {
+  const gasPrices = Array.isArray(station.gas_prices)
+    ? station.gas_prices
+    : [];
+  return gasPrices.reduce((prices, item) => {
+    if (!item || typeof item !== 'object' || !item.price) return prices;
+    const label = String(item.name || '').toLowerCase();
+    const grade = label.includes('diesel')
+      ? 'diesel'
+      : label.includes('mid')
+        ? 'midgrade'
+        : label.includes('premium')
+          ? 'premium'
+          : label.includes('e85')
+            ? 'e85'
+            : label.includes('lpg') || label.includes('propane')
+              ? 'lpg'
+              : label.includes('regular') || label.includes('unleaded')
+                ? 'regular'
+                : label || 'other';
+    prices[grade] = item.price;
+    return prices;
+  }, {});
 };
 
-const requestSerpApi = async (url, apiKey) => {
-  let response;
-  try {
-    response = await fetch(url);
-  } catch (error) {
-    return jsonError(502, 'Gas station search could not be reached. Please try again.');
-  }
-  let data;
-  try {
-    data = await response.json();
-  } catch (error) {
-    return jsonError(502, 'Gas station search returned unreadable data.');
-  }
-  if (!response.ok || data?.error) {
-    const message = typeof data?.error === 'string' ? data.error : `SerpApi returned an error (${response.status}).`;
-    return jsonError(502, message.split(apiKey).join('[redacted]'));
-  }
-  return { status: 200, body: data };
+const getSerpApiFuelStation = (station, origin) => {
+  const location = station.gps_coordinates;
+  const latitude = Number(location?.latitude);
+  const longitude = Number(location?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  const coordinates = { latitude, longitude };
+  return {
+    xid: `serpapi-${station.place_id || `${latitude}-${longitude}`}`,
+    name: station.title || 'Fuel station',
+    brand: station.service_options?.brand || station.title || null,
+    address: station.address || null,
+    latitude,
+    longitude,
+    distanceMeters: getDistanceInMeters(origin, coordinates),
+    rating: Number.isFinite(Number(station.rating)) ? Number(station.rating) : null,
+    reviewCount: Number.isFinite(Number(station.reviews)) ? Number(station.reviews) : null,
+    imageUrl: station.thumbnail || station.image || null,
+    prices: getSerpApiFuelPrices(station),
+    priceUpdated: station.gas_prices?.[0]?.last_updated || null,
+    openNow: station.hours?.open_now ?? null,
+    googleMapsUrl: station.link || null,
+    phone: station.phone || null,
+  };
 };
 
 const handlePlacesRequest = async ({ method, body }) => {
@@ -224,6 +256,13 @@ const handlePlacesRequest = async ({ method, body }) => {
   }
 
   if (body.action === 'gasStations') {
+    const apiKey = process.env.SERPAPI_GAS_API_KEY;
+    if (!apiKey) {
+      return jsonError(
+        503,
+        'Gas stations are not configured. Set SERPAPI_GAS_API_KEY in the server environment.'
+      );
+    }
     const { latitude, longitude } = body;
     const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
     if (
@@ -240,54 +279,23 @@ const handlePlacesRequest = async ({ method, body }) => {
       return jsonError(400, 'Valid coordinates and a radius between 1 and 100 miles are required.');
     }
 
-    const apiKey = process.env.SERPAPI_GAS_API_KEY;
-    if (!apiKey) {
-      return jsonError(
-        503,
-        'Gas stations are not configured. Set SERPAPI_GAS_API_KEY in your server environment.'
-      );
-    }
     const url = new URL(SERPAPI_URL);
-    url.searchParams.set('engine', 'google');
-    url.searchParams.set('q', 'gas stations gas prices diesel prices');
-    url.searchParams.set('lat', String(latitude));
-    url.searchParams.set('lon', String(longitude));
-    url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
-    url.searchParams.set('num', '20');
-    url.searchParams.set('hl', 'en');
+    url.searchParams.set('engine', 'google_maps');
+    url.searchParams.set('type', 'search');
+    url.searchParams.set('q', 'gas stations');
+    url.searchParams.set(
+      'll',
+      `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`
+    );
     url.searchParams.set('api_key', apiKey);
     const result = await requestSerpApi(url.toString(), apiKey);
     if (result.status !== 200) return result;
     return {
       status: 200,
-      body: (result.body.local_results || result.body.local_map?.local_results || [])
-        .map((station) => {
-          const location = station.gps_coordinates;
-          if (!Number.isFinite(location?.latitude) || !Number.isFinite(location?.longitude)) return null;
-          return {
-            xid: station.place_id || station.data_id || `serp-${station.position}`,
-            name: station.title || 'Fuel station',
-            address: station.address || null,
-            latitude: location.latitude,
-            longitude: location.longitude,
-            distanceMeters: getDistanceInMeters(
-              { latitude, longitude },
-              location
-            ),
-            image: station.thumbnail || station.image || station.images?.[0]?.thumbnail || null,
-            prices: getSerpApiFuelPrices(station),
-            rating: station.rating || null,
-            reviews: station.reviews || null,
-            openState: station.open_state || null,
-            hours: station.hours || null,
-            phone: station.phone || null,
-            website: station.links?.website || null,
-            serpApiUrl: station.link || station.maps_link || (station.place_id
-              ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${encodeURIComponent(station.place_id)}`
-              : null),
-          };
-        })
-        .filter((station) => station && station.distanceMeters <= radiusMiles * METERS_PER_MILE)
+      body: (Array.isArray(result.body.local_results) ? result.body.local_results : [])
+        .map((station) => getSerpApiFuelStation(station, { latitude, longitude }))
+        .filter(Boolean)
+        .filter((station) => station.distanceMeters <= radiusMiles * METERS_PER_MILE)
         .sort((first, second) => first.distanceMeters - second.distanceMeters),
     };
   }
@@ -296,7 +304,7 @@ const handlePlacesRequest = async ({ method, body }) => {
   if (!apiKey) {
     return jsonError(
       503,
-      'Places is not configured. Set OPENTRIPMAP_API_KEY in your server environment.'
+      'Places is not configured. Set OPENTRIPMAP_API_KEY in the server environment.'
     );
   }
 

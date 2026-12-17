@@ -79,13 +79,13 @@ reach the server-side TomTom restaurant proxy.
 ## Gas station search
 
 The **Places to Visit** page includes a **Gas Stations** category. Selecting it
-queries the SerpApi Google Search engine with the current browser or manually
+queries SerpApi's Google Maps engine with the current browser or manually
 entered latitude/longitude and search radius. Configure `SERPAPI_GAS_API_KEY`
-on the server and keep it out of client variables. Station cards show provider images
-and fuel prices when Google returns regular, diesel, premium, E85, LPG, or other
-fuel-grade information; otherwise they show the provider's available price
-information or clearly label prices as unavailable. Prices should be treated as
-informational and may not be current.
+as a server-side environment variable; do not expose it with `REACT_APP_`.
+Station cards show a Google Maps image when available, plus returned fuel prices
+for regular, midgrade, premium, diesel, E85, or LPG. Prices depend on Google
+Maps coverage and should be treated as informational rather than guaranteed
+current prices.
 
 ## Optional traffic analytics
 

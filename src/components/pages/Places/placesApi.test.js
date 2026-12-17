@@ -2,12 +2,12 @@ const handlePlacesRequest = require('../../../../netlify/functions/_shared/place
 
 describe('OpenTripMap Places API handler', () => {
   let originalApiKey;
-  let originalSerpApiKey;
+  let originalGasApiKey;
   let originalFetch;
 
   beforeEach(() => {
     originalApiKey = process.env.OPENTRIPMAP_API_KEY;
-    originalSerpApiKey = process.env.SERPAPI_GAS_API_KEY;
+    originalGasApiKey = process.env.SERPAPI_GAS_API_KEY;
     process.env.OPENTRIPMAP_API_KEY = 'test-opentripmap-key';
     process.env.SERPAPI_GAS_API_KEY = 'test-serpapi-gas-key';
     originalFetch = global.fetch;
@@ -20,10 +20,10 @@ describe('OpenTripMap Places API handler', () => {
     } else {
       process.env.OPENTRIPMAP_API_KEY = originalApiKey;
     }
-    if (originalSerpApiKey === undefined) {
+    if (originalGasApiKey === undefined) {
       delete process.env.SERPAPI_GAS_API_KEY;
     } else {
-      process.env.SERPAPI_GAS_API_KEY = originalSerpApiKey;
+      process.env.SERPAPI_GAS_API_KEY = originalGasApiKey;
     }
     global.fetch = originalFetch;
   });
@@ -45,12 +45,15 @@ describe('OpenTripMap Places API handler', () => {
         Promise.resolve({
           local_results: [
             {
-              place_id: 'place-44',
+              place_id: 'station-44',
               title: 'Main Street Fuel',
-              gps_coordinates: { latitude: 35.701, longitude: -78.801 },
+              address: '10 Main Street',
               thumbnail: 'https://images.example.com/fuel.jpg',
-              description: 'Regular $3.29, diesel $3.49',
-              link: 'https://www.google.com/maps/place/Main+Street+Fuel',
+              gps_coordinates: { latitude: 35.701, longitude: -78.801 },
+              gas_prices: [
+                { name: 'Regular', price: '$3.29' },
+                { name: 'Diesel', price: '$3.49' },
+              ],
             },
           ],
         }),
@@ -60,23 +63,21 @@ describe('OpenTripMap Places API handler', () => {
       method: 'POST',
       body: { action: 'gasStations', latitude: 35.7, longitude: -78.8 },
     });
-    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
-
     expect(result.status).toBe(200);
     expect(result.body[0]).toEqual(
       expect.objectContaining({
         name: 'Main Street Fuel',
+        address: '10 Main Street',
         prices: { diesel: '$3.49', regular: '$3.29' },
-        image: 'https://images.example.com/fuel.jpg',
+        imageUrl: 'https://images.example.com/fuel.jpg',
       })
     );
+    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
     expect(requestUrl.origin).toBe('https://serpapi.com');
     expect(requestUrl.pathname).toBe('/search.json');
-    expect(requestUrl.searchParams.get('engine')).toBe('google');
-    expect(requestUrl.searchParams.get('q')).toBe('gas stations gas prices diesel prices');
-    expect(requestUrl.searchParams.get('lat')).toBe('35.7');
-    expect(requestUrl.searchParams.get('lon')).toBe('-78.8');
-    expect(requestUrl.searchParams.get('radius')).toBe('1609');
+    expect(requestUrl.searchParams.get('engine')).toBe('google_maps');
+    expect(requestUrl.searchParams.get('q')).toBe('gas stations');
+    expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
     expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');
   });
 
