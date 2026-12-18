@@ -5,7 +5,13 @@ const FEATURED_INDICATORS = ['NGDP_RPCH', 'PCPIPCH', 'LUR', 'GGXWDG_NGDP', 'NGDP
 
 const requestFinance = async (params) => {
   const response = await fetch(`/api/finance?${new URLSearchParams(params)}`);
-  const payload = await response.json();
+  const responseText = await response.text();
+  let payload;
+  try {
+    payload = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error(response.ok ? 'IMF service returned an invalid response.' : responseText.slice(0, 180));
+  }
   if (!response.ok) throw new Error(payload.error || 'IMF data is temporarily unavailable.');
   return payload;
 };
