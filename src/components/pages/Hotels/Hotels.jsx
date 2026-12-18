@@ -503,7 +503,7 @@ const Hotels = () => {
       setSuggestionsLoading(true);
       try {
         const response = await fetch(
-          `/api/hotel-location-suggestions?q=${encodeURIComponent(query)}`,
+          `/api/hotels?mode=location-suggestions&q=${encodeURIComponent(query)}`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => null);
@@ -538,7 +538,7 @@ const Hotels = () => {
       setCitySuggestionsLoading(true);
       try {
         const response = await fetch(
-          `/api/hotel-location-suggestions?q=${encodeURIComponent(query)}&country=${encodeURIComponent(form.country)}`,
+          `/api/hotels?mode=location-suggestions&q=${encodeURIComponent(query)}&country=${encodeURIComponent(form.country)}`,
           { signal: controller.signal }
         );
         const data = await response.json().catch(() => null);
