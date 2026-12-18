@@ -20,7 +20,13 @@ const COUNTRIES = [
 
 const getJson = async (params) => {
   const response = await fetch(`/api/finance?${new URLSearchParams(params)}`);
-  const data = await response.json();
+  const responseText = await response.text();
+  let data;
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error(response.ok ? 'Finance service returned an invalid response.' : responseText.slice(0, 180));
+  }
   if (!response.ok) throw new Error(data.error || 'Finance data is unavailable.');
   return data;
 };
