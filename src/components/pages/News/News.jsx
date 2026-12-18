@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaArrowRight, FaGlobeAmericas, FaNewspaper, FaSyncAlt } from 'react-icons/fa';
 import './News.css';
+import FinancePanel from './FinancePanel';
 
 const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 const toFlag = (code) => code.split('').map((letter) => String.fromCodePoint(127397 + letter.charCodeAt(0))).join('');
@@ -18,7 +19,11 @@ const CATEGORIES = [
   { id: 'health', label: 'Health', query: 'health OR medicine OR hospital' },
   { id: 'culture', label: 'Culture', query: 'culture OR arts OR entertainment' },
   { id: 'sports', label: 'Sports', query: 'sports OR football OR basketball' },
+  { id: 'finance', label: 'Finance', query: '' },
 ];
+
+const FEATURED_CATEGORIES = CATEGORIES.slice(0, 3);
+const MORE_CATEGORIES = CATEGORIES.slice(3);
 
 const INDIA_LANGUAGES = [
   { code: 'en', name: 'English' }, { code: 'hi', name: 'हिन्दी · Hindi' },
@@ -87,6 +92,7 @@ const News = () => {
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const [isCountryMenuOpen, setIsCountryMenuOpen] = useState(false);
+  const [isMoreCategoriesOpen, setIsMoreCategoriesOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const countryPickerRef = useRef(null);
   const selectedCategory = useMemo(() => CATEGORIES.find((item) => item.id === category), [category]);
@@ -200,9 +206,24 @@ const News = () => {
       </div>
 
       <nav className="news-categories" aria-label="News categories">
-        {CATEGORIES.map((item) => <button type="button" key={item.id} className={category === item.id ? 'news-category news-category--active' : 'news-category'} onClick={() => setCategory(item.id)}>{item.label}</button>)}
+        {FEATURED_CATEGORIES.map((item) => (
+          <button type="button" key={item.id} className={category === item.id ? 'news-category news-category--active' : 'news-category'} onClick={() => { setCategory(item.id); setIsMoreCategoriesOpen(false); }}>{item.label}</button>
+        ))}
+        <div className="news-more-categories">
+          <button type="button" className={MORE_CATEGORIES.some((item) => item.id === category) ? 'news-category news-category--active' : 'news-category'} aria-haspopup="menu" aria-expanded={isMoreCategoriesOpen} onClick={() => setIsMoreCategoriesOpen((open) => !open)}>More <span aria-hidden="true">⌄</span></button>
+          {isMoreCategoriesOpen ? (
+            <div className="news-more-menu" role="menu" aria-label="More news categories">
+              {MORE_CATEGORIES.map((item) => (
+                <button type="button" role="menuitem" key={item.id} className={category === item.id ? 'news-more-option news-more-option--active' : 'news-more-option'} onClick={() => { setCategory(item.id); setIsMoreCategoriesOpen(false); }}>{item.label}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </nav>
 
+      {category === 'finance' ? <FinancePanel /> : null}
+
+      {category !== 'finance' ? <>
       <div className="news-results-heading">
         <div><p className="news-section-label">Your daily read</p><h2>{selectedCountry?.flag} {selectedCategory?.label} in {selectedCountry?.name}</h2></div>
         <span className="news-count">{loading ? 'Updating…' : `${stories.length} stories`}</span>
@@ -218,6 +239,7 @@ const News = () => {
         </article>
       ))}</div>}
       <p className="news-attribution">Powered by <a href="https://news.google.com/" target="_blank" rel="noreferrer">Google News RSS</a>{lastUpdated ? ` · Refreshed ${lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}</p>
+      </> : null}
     </section>
   );
 };
