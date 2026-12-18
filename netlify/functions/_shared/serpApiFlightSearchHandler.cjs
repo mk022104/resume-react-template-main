@@ -6,6 +6,12 @@ const SERPAPI_STOPS_BY_PREFERENCE = {
   'one-stop': '2',
   'two-stops': '3',
 };
+const SERPAPI_TRAVEL_CLASS = {
+  economy: '1',
+  'premium-economy': '2',
+  business: '3',
+  first: '4',
+};
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -68,6 +74,13 @@ const validateSearch = (body) => {
     !Object.prototype.hasOwnProperty.call(SERPAPI_STOPS_BY_PREFERENCE, body.stops)
   ) {
     return 'Choose a valid maximum number of stops.';
+  }
+  if (
+    body.cabinClass !== undefined &&
+    body.cabinClass !== 'all' &&
+    !Object.prototype.hasOwnProperty.call(SERPAPI_TRAVEL_CLASS, body.cabinClass)
+  ) {
+    return 'Choose a valid cabin class.';
   }
   return null;
 };
@@ -240,6 +253,9 @@ const handleSerpApiFlightSearch = async ({ method, body }) => {
   });
   if (body.tripType === 'round-trip') {
     params.set('return_date', body.returnDate);
+  }
+  if (body.cabinClass && body.cabinClass !== 'all') {
+    params.set('travel_class', SERPAPI_TRAVEL_CLASS[body.cabinClass]);
   }
 
   const controller = new AbortController();

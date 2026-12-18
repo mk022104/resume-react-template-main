@@ -46,6 +46,13 @@ const CABIN_CLASS_LABELS = {
   business: 'Business',
   first: 'First class',
 };
+const CABIN_FILTERS = [
+  { value: 'all', label: 'All cabin classes' },
+  { value: 'economy', label: 'Economy' },
+  { value: 'premium-economy', label: 'Premium Economy' },
+  { value: 'business', label: 'Business' },
+  { value: 'first', label: 'First class' },
+];
 
 const getCabinClasses = (offer) => {
   const classes = [
@@ -70,6 +77,12 @@ const sortOffersByPrice = (offers, direction = 'asc') => [...offers].sort((first
   const secondPrice = Number.isFinite(second.price) ? second.price : Number.POSITIVE_INFINITY;
   return direction === 'desc' ? secondPrice - firstPrice : firstPrice - secondPrice;
 });
+
+const filterOffersByCabin = (offers, cabinClass) => {
+  if (cabinClass === 'all') return offers;
+  const expectedLabel = CABIN_FILTERS.find((item) => item.value === cabinClass)?.label;
+  return offers.filter((offer) => getCabinClasses(offer).includes(expectedLabel));
+};
 
 const FlightSegment = ({ label, segment }) => {
   if (!segment) return null;
@@ -324,6 +337,7 @@ const FlightDetails = () => {
   const [returnDate, setReturnDate] = useState(addDays(today, 7));
   const [passengers, setPassengers] = useState('1');
   const [stops, setStops] = useState('any');
+  const [cabinClass, setCabinClass] = useState('all');
   const [tripType, setTripType] = useState('round-trip');
   const [results, setResults] = useState([]);
   const [priceOrder, setPriceOrder] = useState('asc');
@@ -376,6 +390,7 @@ const FlightDetails = () => {
       passengers: Number(passengers),
       stops,
       tripType,
+      ...(cabinClass !== 'all' ? { cabinClass } : {}),
     };
 
     try {
@@ -396,11 +411,14 @@ const FlightDetails = () => {
       if (!Array.isArray(data.results)) {
         throw new Error('SerpApi returned flight results in an unexpected format.');
       }
-      setResults(sortOffersByPrice(data.results, priceOrder));
+      const filteredResults = filterOffersByCabin(data.results, cabinClass);
+      setResults(sortOffersByPrice(filteredResults, priceOrder));
       setResultSummary(data);
-      setStatus(data.results.length ? 'success' : 'empty');
-      if (!data.results.length) {
-        setMessage('No flights were found for those dates. Try another date or airport.');
+      setStatus(filteredResults.length ? 'success' : 'empty');
+      if (!filteredResults.length) {
+        setMessage(cabinClass === 'all'
+          ? 'No flights were found for those dates. Try another date or airport.'
+          : `No ${CABIN_FILTERS.find((item) => item.value === cabinClass)?.label.toLowerCase()} fares were found. Try another cabin class.`);
       }
     } catch (error) {
       if (error.name !== 'AbortError' && !controller.signal.aborted) {
@@ -469,6 +487,18 @@ const FlightDetails = () => {
               onChange={(event) => setOrigin(event.target.value)}
               value={origin}
             />
+          </div>
+          <div className="flight-field">
+            <label htmlFor="flight-cabin-class">Flight category</label>
+            <select
+              id="flight-cabin-class"
+              onChange={(event) => setCabinClass(event.target.value)}
+              value={cabinClass}
+            >
+              {CABIN_FILTERS.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
+              ))}
+            </select>
           </div>
           <div className="flight-field">
             <AirportInput
@@ -600,7 +630,7 @@ const FlightDetails = () => {
               </h2>
             </div>
             <p>
-              {resultSummary?.total_available ?? results.length} flights found
+              {results.length} flights found
             </p>
             <label className="flight-price-filter">
               Price order
