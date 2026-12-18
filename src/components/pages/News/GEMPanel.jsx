@@ -43,9 +43,11 @@ const GEMPanel = () => {
       .then((data) => {
         if (!active) return;
         setCatalog(data);
-        if (!data.indicators?.some((item) => item.code === indicator)) {
-          setIndicator(data.indicators?.[0]?.code || '');
-        }
+        setIndicator((currentIndicator) => (
+          data.indicators?.some((item) => item.code === currentIndicator)
+            ? currentIndicator
+            : data.indicators?.[0]?.code || ''
+        ));
         const availableCountries = new Set(data.countries?.map((item) => item.code));
         if (DEFAULT_COUNTRIES.some((code) => !availableCountries.has(code))) {
           setCountries(data.countries?.slice(0, 2).map((item) => item.code) || []);
@@ -106,7 +108,7 @@ const GEMPanel = () => {
     if (categoryIndicators.length && !categoryIndicators.some((item) => item.code === indicator)) {
       setIndicator(categoryIndicators[0].code);
     }
-  }, [category, catalog]);
+  }, [category, catalog, categoryIndicators, indicator]);
 
   return (
     <section className="gem-panel" aria-label="World Bank Global Economic Monitor explorer">
