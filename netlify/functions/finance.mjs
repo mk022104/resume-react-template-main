@@ -121,18 +121,19 @@ const getImfCatalog = async () => {
 };
 
 const getImfSeries = async (indicator, countryCodes) => {
-  const indicatorCatalog = await fetchJson(`${IMF_DATAMAPPER_URL}/indicators`);
-  const metadata = indicatorCatalog.indicators?.[indicator];
-  if (!metadata) throw new Error('Unsupported IMF indicator.');
-
   const currentYear = new Date().getUTCFullYear();
   const periods = Array.from({ length: 12 }, (_, index) => currentYear - 11 + index).join(',');
   const path = [indicator, ...countryCodes].map(encodeURIComponent).join('/');
   const url = new URL(`${IMF_DATAMAPPER_URL}/${path}`);
   url.searchParams.set('periods', periods);
-  const series = await fetchJson(url);
+  const [indicatorCatalog, series, countryCatalog] = await Promise.all([
+    fetchJson(`${IMF_DATAMAPPER_URL}/indicators`),
+    fetchJson(url),
+    fetchJson(`${IMF_DATAMAPPER_URL}/countries`),
+  ]);
+  const metadata = indicatorCatalog.indicators?.[indicator];
+  if (!metadata) throw new Error('Unsupported IMF indicator.');
   const valuesByCountry = series.values?.[indicator] || {};
-  const countryCatalog = await fetchJson(`${IMF_DATAMAPPER_URL}/countries`);
   const countryNames = countryCatalog.countries || {};
 
   return {

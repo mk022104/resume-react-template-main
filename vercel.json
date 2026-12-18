@@ -4,6 +4,7 @@
   "framework": "create-react-app",
   "functions": {
     "api/chat.js": { "maxDuration": 30 },
+    "api/finance.mjs": { "maxDuration": 30 },
     "api/stocks.js": { "maxDuration": 30 },
     "api/resume-checker.js": { "maxDuration": 30 }
   },
