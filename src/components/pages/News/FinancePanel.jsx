@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import IMFPanel from './IMFPanel';
+import GEMPanel from './GEMPanel';
 
 const FALLBACK_CURRENCIES = {
   AUD: 'Australian Dollar', CAD: 'Canadian Dollar', CHF: 'Swiss Franc',
@@ -121,8 +123,10 @@ const FinancePanel = () => {
       <div className="finance-tabs" role="tablist" aria-label="Finance categories">
         <button type="button" role="tab" aria-selected={section === 'exchange'} className={section === 'exchange' ? 'finance-tab finance-tab--active' : 'finance-tab'} onClick={() => setSection('exchange')}>Exchange Rates</button>
         <button type="button" role="tab" aria-selected={section === 'economic'} className={section === 'economic' ? 'finance-tab finance-tab--active' : 'finance-tab'} onClick={() => setSection('economic')}>Economic Indicators</button>
+        <button type="button" role="tab" aria-selected={section === 'imf'} className={section === 'imf' ? 'finance-tab finance-tab--active' : 'finance-tab'} onClick={() => setSection('imf')}>IMF DataMapper</button>
+        <button type="button" role="tab" aria-selected={section === 'gem'} className={section === 'gem' ? 'finance-tab finance-tab--active' : 'finance-tab'} onClick={() => setSection('gem')}>World Bank GEM</button>
       </div>
-      {section === 'exchange' ? (
+      {section === 'gem' ? <GEMPanel /> : section === 'imf' ? <IMFPanel /> : section === 'exchange' ? (
         <div className="finance-content">
           <div className="finance-controls"><label>Base currency<select value={base} onChange={(event) => { const nextBase = event.target.value; setBase(nextBase); if (target === nextBase) setTarget(currencyOptions.find(([code]) => code !== nextBase)?.[0] || 'EUR'); }}>{currencyOptions.map(([code, name]) => <option value={code} key={code}>{code} — {name}</option>)}</select></label><form onSubmit={convert} className="finance-converter"><label>Convert amount<input type="number" min="0" step="any" value={amount} onChange={(event) => setAmount(event.target.value)} /></label><label>To<select value={target} onChange={(event) => setTarget(event.target.value)}>{currencyOptions.filter(([code]) => code !== base).map(([code, name]) => <option value={code} key={code}>{code} — {name}</option>)}</select></label><button type="submit">Convert</button></form></div>
           {converted ? <div className="finance-conversion" role="status"><strong>{amount} {base} = {converted.rates?.[target]} {target}</strong><span>Live conversion</span></div> : null}

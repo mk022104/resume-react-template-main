@@ -91,11 +91,24 @@ const requestPlaces = async (action, values, signal) => {
 
   let data;
   try {
-    data = await response.json();
+    // Read as text first so a proxy/serverless timeout page (often plain text)
+    // cannot leak a confusing JSON.parse SyntaxError into the Places UI.
+    const responseBody = typeof response.text === 'function'
+      ? await response.text()
+      : JSON.stringify(await response.json());
+    try {
+      data = JSON.parse(responseBody);
+    } catch (error) {
+      if (/timeout(?:error)?|timed out/i.test(responseBody)) {
+        throw new Error('The Places service timed out. Please try again in a moment.');
+      }
+      throw new Error(
+        'The Places API returned an unreadable response. Verify that the Netlify Places function is available.'
+      );
+    }
   } catch (error) {
-    throw new Error(
-      'The Places API returned an unreadable response. Verify that the Netlify Places function is available.'
-    );
+    if (error instanceof Error && error.message.startsWith('The Places ')) throw error;
+    throw new Error('The Places API response could not be read. Please try again.');
   }
 
   if (!response.ok) {
