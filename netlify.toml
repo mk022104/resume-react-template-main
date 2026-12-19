@@ -30,6 +30,12 @@
   force = true
 
 [[redirects]]
+from = "/api/convert"
+to = "/.netlify/functions/convert"
+status = 200
+force = true
+
+[[redirects]]
   from = "/api/hotel-location-suggestions"
   to = "/.netlify/functions/hotel-location-suggestions"
   status = 200

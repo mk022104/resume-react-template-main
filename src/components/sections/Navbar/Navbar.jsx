@@ -16,6 +16,7 @@ import Group from '../../pages/Group/Group.js';
 import Weather from '../../pages/Weather/Weather';
 import Places from '../../pages/Places/Places';
 import FlightDetails from '../../pages/FlightDetails/FlightDetails';
+import FileConverter from '../../../pages/FileConverter/FileConverter';
 import Rentals from '../../pages/Rentals/Rentals';
 import Hotels from '../../pages/Hotels/Hotels';
 import Restaurants from '../../pages/Restaurants/Restaurants';
@@ -199,6 +200,7 @@ const Navbar = () => {
           <Route exact path="/weather" component={Weather} />
           <Route exact path="/places" component={Places} />
           <Route exact path="/flight-details" component={FlightDetails} />
+          <Route exact path="/file-converter" component={FileConverter} />
           <Route exact path="/rentals" component={Rentals} />
           <Route exact path="/hotels" component={Hotels} />
           <Route exact path="/restaurants" component={Restaurants} />

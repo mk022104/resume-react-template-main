@@ -24,6 +24,7 @@ module.exports = {
     configure: (webpackConfig) => {
       webpackConfig.output = webpackConfig.output || {};
       webpackConfig.output.hashFunction = 'sha256';
+
       return webpackConfig;
     },
   },

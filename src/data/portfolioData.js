@@ -54,6 +54,7 @@ export const portfolioData = {
     { title: 'Weather', to: '/weather' },
     { title: 'Places to Visit', to: '/places' },
     { title: 'Flight details', to: '/flight-details' },
+    { title: 'File Converter', to: '/file-converter' },
     { title: 'Rentals', to: '/rentals' },
     { title: 'Hotels', to: '/hotels' },
     { title: 'Restaurants', to: '/restaurants' },
@@ -105,6 +106,10 @@ export const portfolioData = {
       title: 'Flight details | Madhukar Ganga',
       description:
         'Search live flight prices by airport, travel dates, and passenger count.',
+    },
+    '/file-converter': {
+      title: 'File Converter | Madhukar Ganga',
+      description: 'Convert Word documents to PDF and extract PDF text into Word documents in your browser.',
     },
     '/rentals': {
       title: 'Rentals near you | Madhukar Ganga',
