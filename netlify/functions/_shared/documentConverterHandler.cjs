@@ -3,6 +3,7 @@ const { Document, Packer, Paragraph, TextRun } = require('docx');
 const pdfParse = require('pdf-parse');
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
+const PDF_COMPRESS_MAX_BYTES = 1000 * 1024;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -31,11 +32,26 @@ const parsePdfText = async (fileBuffer) => {
   return result.text;
 };
 
+const createCompressedPdf = async (fileBuffer) => {
+  const extracted = await parsePdfText(fileBuffer);
+  const output = await createPdf(extracted);
+  if (output.length > PDF_COMPRESS_MAX_BYTES) {
+    throw new Error('The compressed PDF is still larger than 1000 KB.');
+  }
+  return output;
+};
+
 const convertFile = async ({ method, body }) => {
   if (method !== 'POST') return jsonError(405, 'Method not allowed.');
 
-  const source = body?.source === 'docx' ? 'docx' : body?.source === 'pdf' ? 'pdf' : '';
-  const target = source === 'docx' ? 'pdf' : source === 'pdf' ? 'docx' : '';
+  const source = body?.source === 'docx'
+    ? 'docx'
+    : body?.source === 'pdf'
+      ? 'pdf'
+      : body?.source === 'pdf-compress'
+        ? 'pdf-compress'
+        : '';
+  const target = source === 'docx' ? 'pdf' : source === 'pdf' ? 'docx' : source === 'pdf-compress' ? 'pdf' : '';
   if (!source || typeof body?.fileData !== 'string' || !body.fileData) {
     return jsonError(400, 'Provide a DOCX or PDF file for conversion.');
   }
@@ -52,8 +68,10 @@ const convertFile = async ({ method, body }) => {
     if (source === 'docx') {
       const extracted = await mammoth.extractRawText({ buffer: fileBuffer });
       output = await createPdf(extracted.value);
-    } else {
+    } else if (source === 'pdf') {
       output = await createDocx(await parsePdfText(fileBuffer));
+    } else {
+      output = await createCompressedPdf(fileBuffer);
     }
 
     return {
@@ -61,13 +79,14 @@ const convertFile = async ({ method, body }) => {
       body: {
         fileName: `${String(body.fileName || 'document').replace(/\.[^.]+$/, '')}.${target}`,
         fileData: output.toString('base64'),
+        fileSize: output.length,
         mimeType: target === 'pdf'
           ? 'application/pdf'
           : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       },
     };
   } catch (error) {
-    return jsonError(422, 'This file could not be converted. Make sure it is a valid, text-based document.');
+    return jsonError(422, error.message || 'This file could not be converted. Make sure it is a valid, text-based document.');
   }
 };
 

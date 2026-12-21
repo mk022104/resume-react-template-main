@@ -6,20 +6,27 @@ const SkillItem = (props) => {
   const { title, percentage } = props.skill;
   const numericPercentage = Number.parseInt(percentage, 10);
   return (
-    <div className="skill-item w-full">
-      <div className="mb-4 md:mx-4">
-        <div className="mb-1">
-          <h5 className="text-sm font-medium text-slate-700">{title}</h5>
-        </div>
+    <article className="skill-item">
+      <div className="skill-item__header">
+        <h4>{title}</h4>
+        <span>{percentage}</span>
+      </div>
+      <div
+        className="skill-meter"
+        role="meter"
+        aria-label={`${title} proficiency`}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={numericPercentage}
+        aria-valuetext={percentage}
+      >
         <ProgressBar
           completed={numericPercentage}
-          bgColor="#4338ca"
-          baseBgColor="#e2e8f0"
-          height="20px"
+          bgColor="#6366f1"
+          baseBgColor="transparent"
+          height="8px"
           borderRadius="9999px"
-          labelAlignment="center"
-          labelColor="#fff"
-          labelSize="11px"
+          labelAlignment="none"
           transitionDuration="1.15s"
           transitionTimingFunction="ease-in-out"
           animateOnRender
@@ -28,7 +35,7 @@ const SkillItem = (props) => {
           labelClassName="skill-progress-label"
         />
       </div>
-    </div>
+    </article>
   );
 };
 

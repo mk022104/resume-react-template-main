@@ -84,12 +84,23 @@ body,
 }
 
 :root[data-theme="dark"] .site-footer {
-  background: var(--theme-bg);
+  background: rgba(15, 23, 42, 0.9);
   border-top-color: var(--theme-border);
 }
 
 :root[data-theme="dark"] .site-footer::before {
-  display: none;
+  opacity: 0.7;
+}
+
+:root[data-theme="dark"] .footer-social-link:hover,
+:root[data-theme="dark"] .footer-social-link:focus-visible {
+  background: #1e1b4b;
+  color: #c7d2fe;
+}
+
+:root[data-theme="dark"] .footer-contact-link:hover,
+:root[data-theme="dark"] .footer-contact-link:focus-visible {
+  color: #c7d2fe;
 }
 
 :root[data-theme="dark"] .contact-field > label {

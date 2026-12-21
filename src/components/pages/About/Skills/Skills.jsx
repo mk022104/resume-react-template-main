@@ -5,20 +5,24 @@ import { usePortfolioData } from '../../../../context/PortfolioContext';
 const Skills = () => {
   const { skills } = usePortfolioData();
   return (
-    <div className="py-4">
-      <div className="skills-list flex flex-wrap gap-y-1">
-        <div className="w-full">
-          <div className="md:mx-4">
-            <h3 className="text-2xl text-gray-800 font-bold mb-4 hover:text-indigo-400">
-              Skills
-            </h3>
-          </div>
+    <section className="skills-section" aria-labelledby="skills-heading">
+      <div className="skills-heading">
+        <div>
+          <p className="skills-eyebrow">Core toolkit</p>
+          <h3 id="skills-heading">Skills</h3>
         </div>
+        <span className="skills-count">{skills.length} specialties</span>
+      </div>
+      <p className="skills-summary">
+        A practical mix of frontend technologies and delivery tools used to build
+        thoughtful, production-ready experiences.
+      </p>
+      <div className="skills-list">
         {skills.map((skill) => (
           <SkillItem skill={skill} key={skill.id} />
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 
