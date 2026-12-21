@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import ProfileCover from './ProfileCover';
 
-jest.mock('../../../images/londonbuilding.jpg', () => 'mock-image');
+jest.mock('../../../images/naturesun.jpg', () => 'mock-image');
 
 test('renders ProfileCover component with image', () => {
   render(<ProfileCover />);

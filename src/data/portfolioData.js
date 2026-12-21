@@ -1,5 +1,10 @@
 import Madhukar from '../images/portfolio/Madhukar.jpg';
-import LondonBuilding from '../images/londonbuilding.jpg';
+import NatureSun from '../images/naturesun.jpg';
+import Rocks from '../images/Rocks.jpeg';
+import PexelsSouvenirPixels from '../images/pexels-souvenirpixels.jpg';
+import Trees from '../images/Trees.jpeg';
+import Greenway from '../images/Greenway.jpeg';
+import PexelsToddTrapani from '../images/pexels-todd-trapani.jpg';
 import ScientInstituteOfEngineering from '../images/blog/ScientInstituteOfTechnology.jpg';
 import CSU from '../images/blog/ChicagoStateUniversity.jpg';
 
@@ -14,7 +19,11 @@ export const portfolioData = {
     email: 'Madhu.ganga2018@gmail.com',
     phone: '984-377-1236',
     avatar: Madhukar,
-    coverImage: LondonBuilding,
+    coverImage: NatureSun,
+    coverImageLight: NatureSun,
+    coverImageDark: Rocks,
+    coverImagesLight: [NatureSun, PexelsSouvenirPixels, PexelsToddTrapani],
+    coverImagesDark: [Rocks, Greenway, Trees],
     resumeUrl: '/MadhukarReddyUpdated%20Resume.docx',
     resumeDownloadName: 'Madhukar-Ganga-Resume.docx',
   },
