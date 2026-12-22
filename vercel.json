@@ -22,6 +22,7 @@
   ],
   "rewrites": [
     { "source": "/api/convert", "destination": "/api/resume-checker?mode=convert" },
+    { "source": "/api/email-otp", "destination": "/api/push?mode=email-otp" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
