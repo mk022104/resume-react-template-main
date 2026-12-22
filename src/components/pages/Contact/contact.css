@@ -156,6 +156,88 @@
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
 }
 
+.contact-control:disabled,
+.contact-phone-input:has(input:disabled) {
+  cursor: not-allowed;
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+.contact-email-verification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.8rem;
+}
+
+.contact-verified,
+.contact-unverified,
+.contact-otp-status {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.contact-verified {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.contact-verify-button,
+.contact-otp-resend {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem;
+  color: #4338ca;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.contact-verify-button:disabled,
+.contact-otp-resend:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.contact-otp-form {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1.25rem;
+  text-align: left;
+}
+
+.contact-otp-form label {
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.contact-otp-input {
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.contact-otp-form .contact-modal-action {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.contact-otp-form .contact-modal-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
+}
+
+.contact-otp-resend {
+  display: block;
+  margin: 1rem auto 0;
+}
+
 .contact-message {
   min-height: 9rem;
   resize: vertical;

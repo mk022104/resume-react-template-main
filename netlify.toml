@@ -1,7 +1,6 @@
   [dev]
   command = "PORT=3003 npm run start:app"
   targetPort = 3003
-  port = 8899
 
 [build]
   command = "npm run build"
@@ -56,6 +55,12 @@ force = true
 [[redirects]]
   from = "/api/push"
   to = "/.netlify/functions/push"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/email-otp"
+  to = "/.netlify/functions/email-otp"
   status = 200
   force = true
 

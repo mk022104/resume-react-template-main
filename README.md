@@ -2,6 +2,21 @@
 
 Start the project running using command `npm start`
 
+## Contact email verification
+
+The Contact form verifies an email address with a server-generated 6-digit OTP
+before enabling the remaining fields. Codes expire after 5 minutes, allow 5
+incorrect attempts, and have a 60-second resend cooldown. Configure these
+server-side variables in Netlify or the local Netlify environment:
+
+```bash
+BREVO_API_KEY=your_brevo_api_key
+```
+
+`BREVO_API_KEY` is the only variable required for this flow. OTP records are
+kept server-side and the configured portfolio sender address must be verified
+in Brevo. Never use a `REACT_APP_` prefix or commit the key.
+
 ## Automatic light and dark theme
 
 The portfolio automatically switches between light and dark themes based on local
