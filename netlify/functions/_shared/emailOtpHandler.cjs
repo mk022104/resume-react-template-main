@@ -51,7 +51,16 @@ const sendBrevoEmail = async (email, otp) => {
   } finally {
     clearTimeout(timeoutId);
   }
-  if (!response.ok) throw new Error('Brevo rejected the verification email.');
+  if (!response.ok) {
+    const providerError = await response.json().catch(() => null);
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Brevo rejected BREVO_API_KEY. Check that the key is valid and enabled.');
+    }
+    if (response.status === 400) {
+      throw new Error('Brevo rejected the sender address. Verify Madhu.ganga2018@gmail.com in Brevo.');
+    }
+    throw new Error(providerError?.message || `Brevo email request failed (${response.status}).`);
+  }
 };
 
 module.exports = async function handleEmailOtp({ method, body }) {
