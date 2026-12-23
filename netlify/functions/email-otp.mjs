@@ -11,10 +11,13 @@ export default async function emailOtp(request) {
     });
   } catch (error) {
     console.error('Email OTP function error:', error);
+    const knownError = error.message?.startsWith('BREVO_') || error.message?.startsWith('Brevo ')
+      ? error.message
+      : error.name === 'AbortError'
+        ? 'Brevo did not respond within 10 seconds. Check the network or Brevo service status.'
+        : 'Email verification service is not configured or temporarily unavailable.';
     return new Response(JSON.stringify({
-      error: error.message === 'BREVO_API_KEY is not configured.'
-        ? 'BREVO_API_KEY is not configured on the server.'
-        : 'Email verification service is not configured or temporarily unavailable.',
+      error: knownError,
     }), {
       status: 503,
       headers: { 'content-type': 'application/json' },

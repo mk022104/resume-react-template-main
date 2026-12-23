@@ -42,12 +42,15 @@ module.exports = async function push(req, res) {
       return json(res, result.body, result.status);
     } catch (error) {
       console.error('Email OTP error:', error);
+      const knownError = error.message?.startsWith('BREVO_') || error.message?.startsWith('Brevo ')
+        ? error.message
+        : error.name === 'AbortError'
+          ? 'Brevo did not respond within 10 seconds. Check the network or Brevo service status.'
+          : 'Email verification service is not configured or temporarily unavailable.';
       return json(
         res,
         {
-          error: error.message === 'BREVO_API_KEY is not configured.'
-            ? 'BREVO_API_KEY is not configured on the server.'
-            : 'Email verification service is not configured or temporarily unavailable.',
+          error: knownError,
         },
         503
       );
