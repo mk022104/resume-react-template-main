@@ -25,26 +25,30 @@ const otpHash = (otp, salt) => {
 
 const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
 
-const sendBrevoEmail = async (email, otp) => {
-  const apiKey = process.env.BREVO_API_KEY;
-  if (!apiKey) throw new Error('BREVO_API_KEY is not configured.');
+const sendMailjetEmail = async (email, otp) => {
+  const apiKey = process.env.MAILJET_API_KEY;
+  const secretKey = process.env.MAILJET_SECRET_KEY;
+  if (!apiKey || !secretKey) throw new Error('MAILJET_API_KEY or MAILJET_SECRET_KEY is not configured.');
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
   let response;
   try {
-    response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    response = await fetch('https://api.mailjet.com/v3.1/send', {
       method: 'POST',
       headers: {
         accept: 'application/json',
-        'api-key': apiKey,
+        authorization: `Basic ${Buffer.from(`${apiKey}:${secretKey}`).toString('base64')}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        sender: { email: SENDER_EMAIL, name: 'Portfolio' },
-        to: [{ email }],
-        subject: 'Your email verification code',
-        htmlContent: `<p>Your verification code is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. If you did not request it, you can ignore this email.</p>`,
+        Messages: [{
+          From: { Email: SENDER_EMAIL, Name: 'Portfolio' },
+          To: [{ Email: email }],
+          Subject: 'Your email verification code',
+          TextPart: `Your verification code is ${otp}. This code expires in 5 minutes.`,
+          HTMLPart: `<p>Your verification code is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. If you did not request it, you can ignore this email.</p>`,
+        }],
       }),
       signal: controller.signal,
     });
@@ -54,12 +58,12 @@ const sendBrevoEmail = async (email, otp) => {
   if (!response.ok) {
     const providerError = await response.json().catch(() => null);
     if (response.status === 401 || response.status === 403) {
-      throw new Error('Brevo rejected BREVO_API_KEY. Check that the key is valid and enabled.');
+      throw new Error('Mailjet rejected the API Key or Secret Key. Check that both credentials are valid.');
     }
     if (response.status === 400) {
-      throw new Error('Brevo rejected the sender address. Verify Madhu.ganga2018@gmail.com in Brevo.');
+      throw new Error('Mailjet rejected the sender address. Verify Madhu.ganga2018@gmail.com in Mailjet.');
     }
-    throw new Error(providerError?.message || `Brevo email request failed (${response.status}).`);
+    throw new Error(providerError?.ErrorMessage || providerError?.message || `Mailjet email request failed (${response.status}).`);
   }
 };
 
@@ -93,7 +97,7 @@ module.exports = async function handleEmailOtp({ method, body }) {
     };
     await otpStore.setJSON(key, record);
     try {
-      await sendBrevoEmail(email, otp);
+      await sendMailjetEmail(email, otp);
     } catch (error) {
       await otpStore.delete(key);
       throw error;

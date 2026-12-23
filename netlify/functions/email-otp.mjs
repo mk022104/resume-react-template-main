@@ -11,10 +11,10 @@ export default async function emailOtp(request) {
     });
   } catch (error) {
     console.error('Email OTP function error:', error);
-    const knownError = error.message?.startsWith('BREVO_') || error.message?.startsWith('Brevo ')
+    const knownError = error.message?.startsWith('MAILJET_') || error.message?.startsWith('Mailjet ')
       ? error.message
       : error.name === 'AbortError'
-        ? 'Brevo did not respond within 10 seconds. Check the network or Brevo service status.'
+        ? 'Mailjet did not respond within 10 seconds. Check the network or Mailjet service status.'
         : 'Email verification service is not configured or temporarily unavailable.';
     return new Response(JSON.stringify({
       error: knownError,

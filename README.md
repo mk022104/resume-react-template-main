@@ -10,12 +10,13 @@ incorrect attempts, and have a 60-second resend cooldown. Configure these
 server-side variables in Netlify or the local Netlify environment:
 
 ```bash
-BREVO_API_KEY=your_brevo_api_key
+MAILJET_API_KEY=your_mailjet_public_api_key
+MAILJET_SECRET_KEY=your_mailjet_private_secret_key
 ```
 
-`BREVO_API_KEY` is the only variable required for this flow. OTP records are
-kept server-side and the configured portfolio sender address must be verified
-in Brevo. Never use a `REACT_APP_` prefix or commit the key.
+Mailjet API credentials are required for this flow. OTP records are kept
+server-side and the configured portfolio sender address must be verified in
+Mailjet. Never use a `REACT_APP_` prefix or commit either credential.
 
 ## Automatic light and dark theme
 

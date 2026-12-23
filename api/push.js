@@ -42,10 +42,10 @@ module.exports = async function push(req, res) {
       return json(res, result.body, result.status);
     } catch (error) {
       console.error('Email OTP error:', error);
-      const knownError = error.message?.startsWith('BREVO_') || error.message?.startsWith('Brevo ')
+      const knownError = error.message?.startsWith('MAILJET_') || error.message?.startsWith('Mailjet ')
         ? error.message
         : error.name === 'AbortError'
-          ? 'Brevo did not respond within 10 seconds. Check the network or Brevo service status.'
+          ? 'Mailjet did not respond within 10 seconds. Check the network or Mailjet service status.'
           : 'Email verification service is not configured or temporarily unavailable.';
       return json(
         res,
