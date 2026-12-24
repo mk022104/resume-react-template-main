@@ -176,6 +176,18 @@ const getMovies = async (coordinates, radiusMiles, language, date, signal) => {
   return data.results;
 };
 
+const getMovieTheaters = async (coordinates, radiusMiles, signal) => {
+  const data = await requestPlaces('movieTheaters', { ...coordinates, radiusMiles }, signal);
+  if (!Array.isArray(data)) throw new Error('Nearby theater results were incomplete.');
+  return data;
+};
+
+const geocodeAddress = async (query, signal) => {
+  const data = await requestPlaces('geocode', { query }, signal);
+  if (!Array.isArray(data) || !data.length) throw new Error('No matching address was found.');
+  return data;
+};
+
 const formatDistance = (distance) => {
   if (!Number.isFinite(distance)) return '';
   return distance < 1000
@@ -376,6 +388,45 @@ const MovieShowtimeCard = ({ showing }) => (
   </article>
 );
 
+const MovieTheaterCard = ({ theater }) => (
+  <article className="place-card movie-theater-card">
+    <div className="place-card-content">
+      <div className="movie-showtime-heading">
+        <span className="movie-showtime-label">Nearby theater</span>
+        <h3>{theater.name}</h3>
+      </div>
+      <dl className="movie-showtime-details">
+        <div className="movie-showtime-detail">
+          <dt>Distance</dt>
+          <dd>{formatDistance(theater.distanceMeters)}</dd>
+        </div>
+        <div className="movie-showtime-detail">
+          <dt>Address</dt>
+          <dd>{theater.address || 'Address unavailable'}</dd>
+        </div>
+      </dl>
+      <div className="place-card-actions">
+        <a className="place-map-link" href={theater.mapUrl} target="_blank" rel="noopener noreferrer">
+          View theater <span aria-hidden="true">↗</span>
+        </a>
+        <a className="place-details-toggle" href={theater.directionsUrl} target="_blank" rel="noopener noreferrer">
+          Directions <span aria-hidden="true">↗</span>
+        </a>
+        {theater.website ? (
+          <a className="place-details-toggle" href={theater.website} target="_blank" rel="noopener noreferrer">
+            {theater.websiteIsSearch ? 'Find theater website' : 'Official theater website'}
+          </a>
+        ) : null}
+        {theater.phone ? (
+          <a className="place-details-toggle" href={`tel:${theater.phone}`}>
+            Call theater
+          </a>
+        ) : null}
+      </div>
+    </div>
+  </article>
+);
+
 const Places = () => {
   const [status, setStatus] = useState('locating');
   const [coordinates, setCoordinates] = useState(null);
@@ -395,6 +446,12 @@ const Places = () => {
   const [movieShowtimesError, setMovieShowtimesError] = useState('');
   const [movieLanguage, setMovieLanguage] = useState(MOVIE_LANGUAGES[0]);
   const [movieDate, setMovieDate] = useState(getTomorrowDate);
+  const [movieTheaters, setMovieTheaters] = useState([]);
+  const [movieTheatersLoading, setMovieTheatersLoading] = useState(false);
+  const [movieTheatersError, setMovieTheatersError] = useState('');
+  const [addressQuery, setAddressQuery] = useState('');
+  const [addressLoading, setAddressLoading] = useState(false);
+  const [addressError, setAddressError] = useState('');
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
@@ -431,6 +488,8 @@ const Places = () => {
     setMovieShowtimesCoordinates(null);
     setMovieShowtimesError('');
     setMovieLanguage(MOVIE_LANGUAGES[0]);
+    setMovieTheaters([]);
+    setMovieTheatersError('');
     setCategory('all');
     setErrorMessage('');
     setCanEnterCoordinates(false);
@@ -553,15 +612,22 @@ const Places = () => {
       movieShowtimesCoordinates.date === nextDate;
     if (isCurrent || movieShowtimesLoading) return;
     setMovieShowtimesLoading(true);
+    setMovieTheatersLoading(true);
     setMovieShowtimesError('');
+    setMovieTheatersError('');
     try {
-      const results = await getMovies(coordinates, radiusMiles, nextLanguage, nextDate);
-      setMovieShowtimes(results);
+      const [movieResult, theaterResult] = await Promise.allSettled([
+        getMovies(coordinates, radiusMiles, nextLanguage, nextDate),
+        getMovieTheaters(coordinates, radiusMiles),
+      ]);
+      if (movieResult.status === 'fulfilled') setMovieShowtimes(movieResult.value);
+      else setMovieShowtimesError(movieResult.reason.message);
+      if (theaterResult.status === 'fulfilled') setMovieTheaters(theaterResult.value);
+      else setMovieTheatersError(theaterResult.reason.message);
       setMovieShowtimesCoordinates({ ...coordinates, radiusMiles, language: nextLanguage, date: nextDate });
-    } catch (error) {
-      setMovieShowtimesError(error.message);
     } finally {
       setMovieShowtimesLoading(false);
+      setMovieTheatersLoading(false);
     }
   };
 
@@ -570,6 +636,33 @@ const Places = () => {
     setMovieDate(nextDate);
     if (category === 'movies') {
       await handleMovieLanguageChange(movieLanguage, nextDate);
+    }
+  };
+
+  const handleAddressSearch = async (event) => {
+    event.preventDefault();
+    if (!addressQuery.trim()) return;
+    setAddressLoading(true);
+    setAddressError('');
+    try {
+      const matches = await geocodeAddress(addressQuery.trim());
+      const selected = matches[0];
+      const nextCoordinates = {
+        latitude: selected.latitude,
+        longitude: selected.longitude,
+      };
+      const nearbyPlaces = await getNearbyPlaces(nextCoordinates, radiusMiles);
+      setCoordinates(nextCoordinates);
+      setPlaces(nearbyPlaces);
+      setMovieShowtimes([]);
+      setMovieTheaters([]);
+      setMovieShowtimesCoordinates(null);
+      setCategory('all');
+      setStatus('ready');
+    } catch (error) {
+      setAddressError(error.message);
+    } finally {
+      setAddressLoading(false);
     }
   };
 
@@ -757,12 +850,13 @@ const Places = () => {
   const filteredGasStations = category === 'gas-stations' ? gasStations : [];
   const filteredGroceryStores = category === 'groceries' ? groceryStores : [];
   const filteredMovieShowtimes = category === 'movies' ? movieShowtimes : [];
+  const filteredMovieTheaters = category === 'movies' ? movieTheaters : [];
   const resultCount = category === 'gas-stations'
     ? filteredGasStations.length
     : category === 'groceries'
       ? filteredGroceryStores.length
       : category === 'movies'
-        ? filteredMovieShowtimes.length
+        ? (filteredMovieShowtimes.length || filteredMovieTheaters.length)
         : filteredPlaces.length;
 
   return (
@@ -803,6 +897,25 @@ const Places = () => {
           </button>
         </div>
       </header>
+
+      <form className="places-address-search" onSubmit={handleAddressSearch}>
+        <label htmlFor="places-address-query">Search theaters around an address</label>
+        <div className="places-address-search-row">
+          <input
+            id="places-address-query"
+            type="search"
+            value={addressQuery}
+            onChange={(event) => setAddressQuery(event.target.value)}
+            placeholder="City, address, or landmark"
+            aria-describedby="places-address-help"
+          />
+          <button type="submit" disabled={addressLoading || !addressQuery.trim()}>
+            {addressLoading ? 'Searching…' : 'Search address'}
+          </button>
+        </div>
+        <p id="places-address-help">Or use your current location above. The selected radius applies to either search center.</p>
+        {addressError ? <p className="places-address-error" role="alert">{addressError}</p> : null}
+      </form>
 
       <p className="places-privacy-note">
         Your browser may ask to use your location the first time. We reuse saved
@@ -968,14 +1081,27 @@ const Places = () => {
             <div className="places-grid">
               {filteredGroceryStores.map((store) => <GroceryStoreCard key={store.xid} store={store} />)}
             </div>
-          ) : category === 'movies' && movieShowtimesLoading ? (
+          ) : category === 'movies' && (movieShowtimesLoading || movieTheatersLoading) ? (
             <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding movie release dates and showtimes near you…</p></div>
-          ) : category === 'movies' && movieShowtimesError ? (
-            <div className="places-empty-state"><h3>Movie showtimes could not be loaded</h3><p>{movieShowtimesError}</p></div>
           ) : category === 'movies' && filteredMovieShowtimes.length ? (
             <div className="places-grid">
               {filteredMovieShowtimes.map((showing) => <MovieShowtimeCard key={showing.id} showing={showing} />)}
             </div>
+          ) : category === 'movies' && movieTheaters.length ? (
+            <>
+              <div className="places-results-heading movie-theaters-heading">
+                <div>
+                  <p className="places-eyebrow">RADIUS SEARCH</p>
+                  <h2>Nearby movie theaters</h2>
+                  <p className="places-subtitle">No future showtimes were published yet, but these theaters are within your selected radius.</p>
+                </div>
+              </div>
+              <div className="places-grid">
+                {movieTheaters.map((theater) => <MovieTheaterCard key={theater.id} theater={theater} />)}
+              </div>
+            </>
+          ) : category === 'movies' && (movieShowtimesError || movieTheatersError) ? (
+            <div className="places-empty-state"><h3>Movie theaters or showtimes could not be loaded</h3><p>{movieShowtimesError || movieTheatersError}</p></div>
           ) : filteredPlaces.length ? (
             <div className="places-grid">
               {filteredPlaces.map((place) => {
@@ -1232,6 +1358,10 @@ const Places = () => {
             {' '}and movie release/showtime information by{' '}
             <a href="https://serpapi.com/showtimes-results" target="_blank" rel="noreferrer">
               SerpApi / Google Showtimes
+            </a>
+            {' '}and nearby theater/address data by{' '}
+            <a href="https://www.latlng.work/free-places-api" target="_blank" rel="noreferrer">
+              LatLng Places
             </a>
           </p>
         </section>

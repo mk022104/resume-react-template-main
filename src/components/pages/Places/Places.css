@@ -124,6 +124,66 @@
   font-size: 1.1rem;
 }
 
+.places-address-search {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.9rem;
+  background: var(--theme-bg);
+  padding: 0.85rem;
+}
+
+.places-address-search > label {
+  color: var(--theme-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.places-address-search-row {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.places-address-search input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.65rem;
+  background: var(--theme-surface);
+  padding: 0.65rem 0.75rem;
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.places-address-search button {
+  border: 0;
+  border-radius: 0.65rem;
+  background: #4338ca;
+  padding: 0.65rem 0.85rem;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.places-address-search button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.places-address-search p {
+  margin: 0;
+  color: var(--theme-muted);
+  font-size: 0.68rem;
+}
+
+.places-address-search .places-address-error {
+  color: #b91c1c;
+}
+
 .places-message,
 .places-error {
   display: flex;
@@ -841,6 +901,14 @@
 }
 
 @media (max-width: 640px) {
+  .places-address-search-row {
+    flex-direction: column;
+  }
+
+  .places-address-search button {
+    min-height: 2.5rem;
+  }
+
   .movie-showtime-details {
     grid-template-columns: 1fr;
   }

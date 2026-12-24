@@ -1,5 +1,6 @@
 const OPENTRIPMAP_BASE_URL = 'https://api.opentripmap.com/0.1/en/places';
 const SERPAPI_URL = 'https://serpapi.com/search.json';
+const LATLNG_API_URL = 'https://api.latlng.work';
 const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
 const DEFAULT_RADIUS_MILES = 1;
 const MIN_RADIUS_MILES = 1;
@@ -90,6 +91,27 @@ const requestSerpApi = async (url, apiKey) => {
       apiError?.split(apiKey).join('[redacted]') ||
         `Gas station search returned an error (${response.status}).`
     );
+  }
+  return { status: 200, body: data };
+};
+
+const requestLatLng = async (url, apiKey) => {
+  let response;
+  try {
+    response = await fetch(url, { headers: { 'X-Api-Key': apiKey } });
+  } catch (error) {
+    return jsonError(502, 'LatLng Places could not be reached. Please try again.');
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    return jsonError(502, 'LatLng Places returned unreadable data.');
+  }
+
+  if (!response.ok) {
+    return jsonError(502, data?.error || `LatLng Places returned an error (${response.status}).`);
   }
   return { status: 200, body: data };
 };
@@ -274,6 +296,35 @@ const getSerpApiGroceryStore = (store, origin, query) => {
     googleMapsUrl: store.link || null,
     phone: store.phone || null,
     openNow: store.hours?.open_now ?? null,
+  };
+};
+
+const getLatLngMovieTheater = (place, origin) => {
+  const latitude = Number(place?.lat);
+  const longitude = Number(place?.lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !place?.name) return null;
+  const officialWebsite =
+    place.website ||
+    place.website_url ||
+    place.properties?.website ||
+    place.properties?.website_url ||
+    place.links?.website ||
+    null;
+  return {
+    id: `latlng-theater-${latitude}-${longitude}`,
+    name: place.name,
+    category: place.category || 'movie_theater',
+    latitude,
+    longitude,
+    distanceMeters: Number.isFinite(Number(place.distance_m))
+      ? Number(place.distance_m)
+      : getDistanceInMeters(origin, { latitude, longitude }),
+    address: place.address || place.properties?.address || null,
+    phone: place.phone || place.properties?.phone || null,
+    website: officialWebsite || `https://www.google.com/search?q=${encodeURIComponent(`${place.name} official website`)}`,
+    websiteIsSearch: !officialWebsite,
+    mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`,
+    directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${latitude},${longitude}`)}`,
   };
 };
 
@@ -541,6 +592,68 @@ const handlePlacesRequest = async ({ method, body }) => {
         requestedDate: date,
         results: movieResults,
       },
+    };
+  }
+
+  if (body.action === 'movieTheaters') {
+    const apiKey = process.env.LATLNG_API_KEY;
+    if (!apiKey) {
+      return jsonError(
+        503,
+        'Nearby theaters are not configured. Set LATLNG_API_KEY in the server environment.'
+      );
+    }
+    const { latitude, longitude } = body;
+    const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    if (
+      typeof latitude !== 'number' || typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      typeof radiusMiles !== 'number' || !Number.isFinite(radiusMiles) ||
+      radiusMiles < MIN_RADIUS_MILES || radiusMiles > MAX_RADIUS_MILES
+    ) {
+      return jsonError(400, 'Valid coordinates and a radius between 1 and 100 miles are required for nearby theaters.');
+    }
+
+    const url = new URL('/v1/places/nearby', LATLNG_API_URL);
+    url.searchParams.set('lat', String(latitude));
+    url.searchParams.set('lon', String(longitude));
+    url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
+    url.searchParams.set('category', 'movie_theater');
+    url.searchParams.set('limit', '100');
+    const result = await requestLatLng(url.toString(), apiKey);
+    if (result.status !== 200) return result;
+    return {
+      status: 200,
+      body: (Array.isArray(result.body?.places) ? result.body.places : [])
+        .map((place) => getLatLngMovieTheater(place, { latitude, longitude }))
+        .filter(Boolean)
+        .filter((theater) => theater.distanceMeters <= radiusMiles * METERS_PER_MILE)
+        .sort((first, second) => first.distanceMeters - second.distanceMeters),
+    };
+  }
+
+  if (body.action === 'geocode') {
+    const apiKey = process.env.LATLNG_API_KEY;
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
+    if (!apiKey) return jsonError(503, 'Address search is not configured. Set LATLNG_API_KEY in the server environment.');
+    if (!query || query.length > 200) return jsonError(400, 'A valid address or place name is required.');
+
+    const url = new URL('/api', LATLNG_API_URL);
+    url.searchParams.set('q', query);
+    url.searchParams.set('limit', '5');
+    const result = await requestLatLng(url.toString(), apiKey);
+    if (result.status !== 200) return result;
+    return {
+      status: 200,
+      body: (Array.isArray(result.body?.features) ? result.body.features : [])
+        .map((feature) => ({
+          name: feature.properties?.name || query,
+          label: [feature.properties?.name, feature.properties?.state, feature.properties?.country].filter(Boolean).join(', '),
+          latitude: Number(feature.geometry?.coordinates?.[1]),
+          longitude: Number(feature.geometry?.coordinates?.[0]),
+        }))
+        .filter((place) => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)),
     };
   }
 
