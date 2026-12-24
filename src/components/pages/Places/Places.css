@@ -356,6 +356,43 @@
   line-height: 1.35;
 }
 
+.movie-showtime-main h3 {
+  margin-top: 0.65rem;
+}
+
+.movie-showtime-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+  color: var(--theme-muted);
+  font-size: 0.7rem;
+}
+
+.movie-showtime-meta span {
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  background: var(--theme-surface);
+  padding: 0.3rem 0.55rem;
+}
+
+.movie-showtime-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.movie-showtime-times span {
+  border: 1px solid #c7d2fe;
+  border-radius: 0.5rem;
+  background: #eef2ff;
+  padding: 0.4rem 0.55rem;
+  color: #3730a3;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .place-card-summary {
   display: flex;
   min-width: 0;

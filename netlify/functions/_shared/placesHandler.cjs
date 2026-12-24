@@ -7,6 +7,23 @@ const MAX_RADIUS_MILES = 100;
 const METERS_PER_MILE = 1609.344;
 const OSM_MATCH_RADIUS_METERS = 120;
 const OVERPASS_TIMEOUT_MS = 15000;
+const MOVIE_LANGUAGE_OPTIONS = new Set([
+  'all',
+  'English',
+  'Spanish',
+  'Hindi',
+  'Telugu',
+  'Tamil',
+  'Malayalam',
+  'Kannada',
+  'Bengali',
+  'Marathi',
+  'Punjabi',
+  'Korean',
+  'Japanese',
+  'Chinese',
+  'French',
+]);
 
 const jsonError = (status, error) => ({ status, body: { error } });
 
@@ -260,6 +277,89 @@ const getSerpApiGroceryStore = (store, origin, query) => {
   };
 };
 
+const getMovieReleaseDate = (movie, day) =>
+  movie?.release_date || movie?.releaseDate || movie?.release ||
+  (Array.isArray(movie?.extensions)
+    ? movie.extensions.find((extension) => /release/i.test(String(extension)))
+    : null) || day?.date || day?.day || null;
+
+const getSerpApiMovieResults = (data, language) => {
+  const showtimes = Array.isArray(data?.showtimes) ? data.showtimes : [];
+  const results = [];
+
+  showtimes.forEach((day) => {
+    const dateLabel = day?.date || day?.day || null;
+    if (Array.isArray(day?.movies)) {
+      day.movies.forEach((movie) => {
+        const showings = Array.isArray(movie?.showing) ? movie.showing : [];
+        showings.forEach((showing) => {
+          results.push({
+            id: `movie-${results.length}`,
+            title: movie.name || 'Movie showing',
+            language,
+            releaseDate: getMovieReleaseDate(movie, day),
+            dateLabel,
+            theater: null,
+            address: null,
+            theaterLink: null,
+            movieLink: movie.link || null,
+            format: showing.type || 'Standard',
+            times: Array.isArray(showing.time) ? showing.time : [],
+            bookingUrl: movie.link || null,
+          });
+        });
+      });
+    }
+
+    if (Array.isArray(day?.theaters)) {
+      day.theaters.forEach((theater) => {
+        const showings = Array.isArray(theater?.showing) ? theater.showing : [];
+        showings.forEach((showing) => {
+          results.push({
+            id: `movie-${results.length}`,
+            title: showing.movie || theater.movie || 'Movies showing',
+            language,
+            releaseDate: getMovieReleaseDate(showing, day),
+            dateLabel,
+            theater: theater.name || 'Nearby theater',
+            address: theater.address || null,
+            theaterLink: theater.link || null,
+            movieLink: showing.link || null,
+            format: showing.type || 'Standard',
+            times: Array.isArray(showing.time) ? showing.time : [],
+            bookingUrl: showing.link || theater.link || null,
+          });
+        });
+      });
+    }
+  });
+
+  const movieMetadata = [
+    ...(Array.isArray(data?.movies) ? data.movies : []),
+    ...(Array.isArray(data?.movie_results) ? data.movie_results : []),
+    ...(Array.isArray(data?.knowledge_graph?.movies) ? data.knowledge_graph.movies : []),
+  ];
+  movieMetadata.forEach((movie) => {
+    if (!movie?.name || results.some((result) => result.title === movie.name)) return;
+    results.push({
+      id: `movie-${results.length}`,
+      title: movie.name,
+      language,
+      releaseDate: getMovieReleaseDate(movie, null),
+      dateLabel: null,
+      theater: null,
+      address: null,
+      theaterLink: null,
+      movieLink: movie.link || null,
+      format: null,
+      times: [],
+      bookingUrl: movie.link || null,
+    });
+  });
+
+  return results;
+};
+
 const handlePlacesRequest = async ({ method, body }) => {
   if (method !== 'POST') {
     return jsonError(405, 'Method not allowed.');
@@ -363,6 +463,47 @@ const handlePlacesRequest = async ({ method, body }) => {
         .filter(Boolean)
         .filter((store) => store.distanceMeters <= radiusMiles * METERS_PER_MILE)
         .sort((first, second) => first.distanceMeters - second.distanceMeters),
+    };
+  }
+
+  if (body.action === 'movies') {
+    const apiKey = process.env.SERPAPI_MOVIES_API_KEY || process.env.SERPAPI_GAS_API_KEY;
+    if (!apiKey) {
+      return jsonError(
+        503,
+        'Movie showtimes are not configured. Set SERPAPI_MOVIES_API_KEY in the server environment.'
+      );
+    }
+    const { latitude, longitude } = body;
+    const language = typeof body.language === 'string' ? body.language.trim() : 'all';
+    const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    if (
+      typeof latitude !== 'number' || typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      !MOVIE_LANGUAGE_OPTIONS.has(language) || typeof radiusMiles !== 'number' ||
+      !Number.isFinite(radiusMiles) || radiusMiles < MIN_RADIUS_MILES ||
+      radiusMiles > MAX_RADIUS_MILES
+    ) {
+      return jsonError(400, 'A supported movie language, valid coordinates, and a radius between 1 and 100 miles are required.');
+    }
+
+    const url = new URL(SERPAPI_URL);
+    const query = language === 'all' ? 'movies near me' : `${language} movies near me`;
+    url.searchParams.set('engine', 'google');
+    url.searchParams.set('q', query);
+    url.searchParams.set('ll', `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`);
+    url.searchParams.set('hl', 'en');
+    url.searchParams.set('api_key', apiKey);
+    const result = await requestSerpApi(url.toString(), apiKey);
+    if (result.status !== 200) return result;
+    return {
+      status: 200,
+      body: {
+        language,
+        query,
+        results: getSerpApiMovieResults(result.body, language),
+      },
     };
   }
 

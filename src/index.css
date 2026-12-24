@@ -7,12 +7,19 @@
 
 body {
   font-family: "Rubik", sans-serif;
-  background: #f8fafc;
+  min-width: 320px;
+  background-color: var(--theme-bg);
+  background-image:
+    radial-gradient(circle at 8% -4%, rgba(99, 102, 241, 0.11), transparent 32rem),
+    radial-gradient(circle at 96% 8%, rgba(14, 165, 233, 0.08), transparent 28rem),
+    linear-gradient(180deg, #f8faff 0%, #f4f6fb 48%, #eef2f7 100%);
+  background-attachment: fixed;
   color: #0f172a;
 }
 
 :root {
-  --theme-bg: #f8fafc;
+  /* Light theme canvas: a soft neutral backdrop keeps white surfaces distinct. */
+  --theme-bg: #f4f6fb;
   --theme-surface: #ffffff;
   --theme-text: #0f172a;
   --theme-muted: #475569;
@@ -161,6 +168,17 @@ body,
 
 .app-shell {
   overflow-x: clip;
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle at 8% -4%, rgba(99, 102, 241, 0.11), transparent 32rem),
+    radial-gradient(circle at 96% 8%, rgba(14, 165, 233, 0.08), transparent 28rem),
+    linear-gradient(180deg, rgba(248, 250, 255, 0.86) 0%, rgba(244, 246, 251, 0.92) 48%, rgba(238, 242, 247, 0.98) 100%);
+  background-attachment: fixed;
+}
+
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell {
+  background-image: none;
 }
 
 @media (max-width: 767px) {

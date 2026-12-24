@@ -10,6 +10,7 @@ const CATEGORIES = [
   { id: 'all', label: 'All places' },
   { id: 'gas-stations', label: 'Gas Stations', terms: [] },
   { id: 'groceries', label: 'Groceries', terms: [] },
+  { id: 'movies', label: 'Movies & showtimes', terms: [] },
   {
     id: 'attractions',
     label: 'Attractions',
@@ -57,6 +58,11 @@ const GROCERY_SUBCATEGORIES = [
   'Convenience Stores',
   'Fruit & Vegetable Stores',
   'Meat & Seafood Stores',
+];
+
+const MOVIE_LANGUAGES = [
+  'all', 'English', 'Spanish', 'Hindi', 'Telugu', 'Tamil', 'Malayalam',
+  'Kannada', 'Bengali', 'Marathi', 'Punjabi', 'Korean', 'Japanese', 'Chinese', 'French',
 ];
 
 const LOCATION_OPTIONS = {
@@ -148,6 +154,18 @@ const getGroceryStores = async (coordinates, radiusMiles, query, signal) => {
   );
   if (!Array.isArray(data)) throw new Error('Grocery store results were incomplete.');
   return data;
+};
+
+const getMovies = async (coordinates, radiusMiles, language, signal) => {
+  const data = await requestPlaces(
+    'movies',
+    { ...coordinates, radiusMiles, language },
+    signal
+  );
+  if (!data || !Array.isArray(data.results)) {
+    throw new Error('Movie showtime results were incomplete.');
+  }
+  return data.results;
 };
 
 const formatDistance = (distance) => {
@@ -300,6 +318,49 @@ const GroceryStoreCard = ({ store }) => {
   );
 };
 
+const MovieShowtimeCard = ({ showing }) => (
+  <article className="place-card movie-showtime-card">
+    <div className="place-card-content">
+      <div className="place-card-topline">
+        <span className="place-rating">
+          {showing.language === 'all' ? 'All languages' : showing.language}
+        </span>
+        <span className="place-distance">
+          {showing.releaseDate
+            ? `Release/showing: ${showing.releaseDate}`
+            : showing.dateLabel || 'Current showtimes'}
+        </span>
+      </div>
+      <div className="place-card-main movie-showtime-main">
+        <h3>{showing.title}</h3>
+        {showing.theater ? <p className="gas-station-address">{showing.theater}</p> : null}
+        {showing.address ? <p className="gas-station-address">{showing.address}</p> : null}
+      </div>
+      <div className="movie-showtime-meta">
+        <span>{showing.dateLabel || 'Showtime date'}</span>
+        <span>{showing.format || 'Standard'}</span>
+      </div>
+      <div className="movie-showtime-times" aria-label={`${showing.title} showtimes`}>
+        {showing.times.length
+          ? showing.times.map((time) => <span key={time}>{time}</span>)
+          : <span>Times unavailable</span>}
+      </div>
+      <div className="place-card-actions">
+        {showing.bookingUrl ? (
+          <a className="place-map-link" href={showing.bookingUrl} target="_blank" rel="noopener noreferrer">
+            Book / select tickets <span aria-hidden="true">↗</span>
+          </a>
+        ) : null}
+        {showing.theaterLink && showing.theaterLink !== showing.bookingUrl ? (
+          <a className="place-details-toggle" href={showing.theaterLink} target="_blank" rel="noopener noreferrer">
+            Theater details
+          </a>
+        ) : null}
+      </div>
+    </div>
+  </article>
+);
+
 const Places = () => {
   const [status, setStatus] = useState('locating');
   const [coordinates, setCoordinates] = useState(null);
@@ -313,6 +374,11 @@ const Places = () => {
   const [groceryStoresLoading, setGroceryStoresLoading] = useState(false);
   const [groceryStoresError, setGroceryStoresError] = useState('');
   const [grocerySubcategory, setGrocerySubcategory] = useState(GROCERY_SUBCATEGORIES[0]);
+  const [movieShowtimes, setMovieShowtimes] = useState([]);
+  const [movieShowtimesCoordinates, setMovieShowtimesCoordinates] = useState(null);
+  const [movieShowtimesLoading, setMovieShowtimesLoading] = useState(false);
+  const [movieShowtimesError, setMovieShowtimesError] = useState('');
+  const [movieLanguage, setMovieLanguage] = useState(MOVIE_LANGUAGES[0]);
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
@@ -345,6 +411,10 @@ const Places = () => {
     setGroceryStoresCoordinates(null);
     setGroceryStoresError('');
     setGrocerySubcategory(GROCERY_SUBCATEGORIES[0]);
+    setMovieShowtimes([]);
+    setMovieShowtimesCoordinates(null);
+    setMovieShowtimesError('');
+    setMovieLanguage(MOVIE_LANGUAGES[0]);
     setCategory('all');
     setErrorMessage('');
     setCanEnterCoordinates(false);
@@ -433,6 +503,10 @@ const Places = () => {
       await handleGrocerySubcategoryChange(grocerySubcategory);
       return;
     }
+    if (nextCategory === 'movies') {
+      await handleMovieLanguageChange(movieLanguage);
+      return;
+    }
     if (nextCategory !== 'gas-stations' || !coordinates) return;
     const isCurrent = gasStationsCoordinates &&
       gasStationsCoordinates.latitude === coordinates.latitude &&
@@ -449,6 +523,28 @@ const Places = () => {
       setGasStationsError(error.message);
     } finally {
       setGasStationsLoading(false);
+    }
+  };
+
+  const handleMovieLanguageChange = async (nextLanguage) => {
+    setMovieLanguage(nextLanguage);
+    if (!coordinates) return;
+    const isCurrent = movieShowtimesCoordinates &&
+      movieShowtimesCoordinates.latitude === coordinates.latitude &&
+      movieShowtimesCoordinates.longitude === coordinates.longitude &&
+      movieShowtimesCoordinates.radiusMiles === radiusMiles &&
+      movieShowtimesCoordinates.language === nextLanguage;
+    if (isCurrent || movieShowtimesLoading) return;
+    setMovieShowtimesLoading(true);
+    setMovieShowtimesError('');
+    try {
+      const results = await getMovies(coordinates, radiusMiles, nextLanguage);
+      setMovieShowtimes(results);
+      setMovieShowtimesCoordinates({ ...coordinates, radiusMiles, language: nextLanguage });
+    } catch (error) {
+      setMovieShowtimesError(error.message);
+    } finally {
+      setMovieShowtimesLoading(false);
     }
   };
 
@@ -501,6 +597,9 @@ const Places = () => {
     setCoordinates(currentCoordinates);
     setPlaces([]);
     setCategory('all');
+    setMovieShowtimes([]);
+    setMovieShowtimesCoordinates(null);
+    setMovieShowtimesError('');
     setStatus('loading');
 
     try {
@@ -632,7 +731,14 @@ const Places = () => {
         });
   const filteredGasStations = category === 'gas-stations' ? gasStations : [];
   const filteredGroceryStores = category === 'groceries' ? groceryStores : [];
-  const resultCount = category === 'gas-stations' ? filteredGasStations.length : category === 'groceries' ? filteredGroceryStores.length : filteredPlaces.length;
+  const filteredMovieShowtimes = category === 'movies' ? movieShowtimes : [];
+  const resultCount = category === 'gas-stations'
+    ? filteredGasStations.length
+    : category === 'groceries'
+      ? filteredGroceryStores.length
+      : category === 'movies'
+        ? filteredMovieShowtimes.length
+        : filteredPlaces.length;
 
   return (
     <section className="places-page" aria-labelledby="places-title">
@@ -641,8 +747,8 @@ const Places = () => {
           <p className="places-eyebrow">EXPLORE NEAR YOU</p>
           <h1 id="places-title">Find your next favorite place.</h1>
           <p className="places-subtitle">
-            Discover theaters, parks, attractions, museums, monuments, nature,
-            viewpoints, and more around your current location.
+            Discover theaters, movies, parks, attractions, museums, monuments,
+            nature, viewpoints, and more around your current location.
           </p>
         </div>
         <div className="places-heading-actions">
@@ -677,7 +783,7 @@ const Places = () => {
         Your browser may ask to use your location the first time. We reuse saved
         coordinates for weather and places near you. If location is unavailable,
         you can enter coordinates manually. Coordinates are sent to OpenTripMap
-        to find places within {formatRadius(radiusMiles)}. When you open a
+        or SerpApi to find results within {formatRadius(radiusMiles)}. When you open a
         place’s details, its name and approximate coordinates are also sent to
         OpenStreetMap to look up opening hours and photo references.
       </p>
@@ -799,6 +905,16 @@ const Places = () => {
             </div>
           ) : null}
 
+          {category === 'movies' ? (
+            <div className="places-categories places-subcategories" role="group" aria-label="Filter movies by language">
+              {MOVIE_LANGUAGES.map((item) => (
+                <button className={`places-category ${movieLanguage === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={movieLanguage === item} onClick={() => handleMovieLanguageChange(item)}>
+                  {item === 'all' ? 'All languages' : item}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {category === 'gas-stations' && gasStationsLoading ? (
             <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding gas stations near you…</p></div>
           ) : gasStationsError && category === 'gas-stations' ? (
@@ -814,6 +930,14 @@ const Places = () => {
           ) : category === 'groceries' && filteredGroceryStores.length ? (
             <div className="places-grid">
               {filteredGroceryStores.map((store) => <GroceryStoreCard key={store.xid} store={store} />)}
+            </div>
+          ) : category === 'movies' && movieShowtimesLoading ? (
+            <div className="places-message" role="status"><span className="places-spinner" aria-hidden="true" /><p>Finding movie release dates and showtimes near you…</p></div>
+          ) : category === 'movies' && movieShowtimesError ? (
+            <div className="places-empty-state"><h3>Movie showtimes could not be loaded</h3><p>{movieShowtimesError}</p></div>
+          ) : category === 'movies' && filteredMovieShowtimes.length ? (
+            <div className="places-grid">
+              {filteredMovieShowtimes.map((showing) => <MovieShowtimeCard key={showing.id} showing={showing} />)}
             </div>
           ) : filteredPlaces.length ? (
             <div className="places-grid">
@@ -1037,6 +1161,8 @@ const Places = () => {
               <h3>
                 {category === 'gas-stations'
                   ? 'No gas stations found nearby'
+                  : category === 'movies'
+                  ? 'No movie release dates or showtimes found nearby'
                   : places.length
                   ? 'No places in this category'
                   : 'No popular places found nearby'}
@@ -1044,6 +1170,8 @@ const Places = () => {
               <p>
                 {category === 'gas-stations'
                   ? 'Try a larger search radius or another area.'
+                  : category === 'movies'
+                  ? 'Try All languages, a larger search radius, or another area.'
                   : places.length
                   ? 'Try another category to see more places.'
                   : 'Try refreshing your location or exploring another area.'}
@@ -1063,6 +1191,10 @@ const Places = () => {
               rel="noreferrer"
             >
               contributors
+            </a>
+            {' '}and movie release/showtime information by{' '}
+            <a href="https://serpapi.com/showtimes-results" target="_blank" rel="noreferrer">
+              SerpApi / Google Showtimes
             </a>
           </p>
         </section>
