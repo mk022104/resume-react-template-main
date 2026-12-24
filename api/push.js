@@ -1,5 +1,4 @@
 const SUBSCRIPTION_KEY = 'portfolio:push:admin';
-const handleEmailOtp = require('../netlify/functions/_shared/emailOtpHandler.cjs');
 
 const json = (res, body, status = 200) =>
   res.status(status).json(body);
@@ -35,28 +34,6 @@ const configureWebPush = () => {
 };
 
 module.exports = async function push(req, res) {
-  if (req.query?.mode === 'email-otp') {
-    try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      const result = await handleEmailOtp({ method: req.method, body: body || {} });
-      return json(res, result.body, result.status);
-    } catch (error) {
-      console.error('Email OTP error:', error);
-      const knownError = error.message?.startsWith('SENDPULSE_') || error.message?.startsWith('SendPulse ')
-        ? error.message
-        : error.name === 'AbortError'
-          ? 'SendPulse did not respond within 10 seconds. Check the network or SendPulse service status.'
-          : 'Email verification service is not configured or temporarily unavailable.';
-      return json(
-        res,
-        {
-          error: knownError,
-        },
-        503
-      );
-    }
-  }
-
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (!['GET', 'POST'].includes(req.method)) return json(res, { error: 'Method not allowed.' }, 405);
 

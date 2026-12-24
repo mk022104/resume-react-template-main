@@ -59,12 +59,6 @@ force = true
   force = true
 
 [[redirects]]
-  from = "/api/email-otp"
-  to = "/.netlify/functions/email-otp"
-  status = 200
-  force = true
-
-[[redirects]]
   from = "/api/stocks"
   to = "/.netlify/functions/stocks"
   status = 200

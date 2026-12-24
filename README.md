@@ -2,22 +2,6 @@
 
 Start the project running using command `npm start`
 
-## Contact email verification
-
-The Contact form verifies an email address with a server-generated 6-digit OTP
-before enabling the remaining fields. Codes expire after 5 minutes, allow 5
-incorrect attempts, and have a 60-second resend cooldown. Configure these
-server-side variables in Netlify or the local Netlify environment:
-
-```bash
-SENDPULSE_API_KEY=your_sendpulse_api_key
-SENDPULSE_FROM_EMAIL=your_verified_sender@example.com
-```
-
-SendPulse API credentials are required for this flow. Generate a static API key
-in SendPulse and configure an activated SMTP account with a verified sender
-address. Never use a `REACT_APP_` prefix or commit the API key.
-
 ## Automatic light and dark theme
 
 The portfolio automatically switches between light and dark themes based on local

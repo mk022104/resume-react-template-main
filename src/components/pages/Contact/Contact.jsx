@@ -43,13 +43,6 @@ const Contact = () => {
   const [message, setMessage] = useState('');
   const [pushToken, setPushToken] = useState('');
   const [pushStatus, setPushStatus] = useState('');
-  const [email, setEmail] = useState('');
-  const [emailVerified, setEmailVerified] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
-  const [otpStatus, setOtpStatus] = useState('');
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [resendSeconds, setResendSeconds] = useState(0);
   const isPushSetupMode =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('push-setup');
 
@@ -77,83 +70,8 @@ const Contact = () => {
     focusInput(); //focus onload the page.
   }, []);
 
-  useEffect(() => {
-    if (!resendSeconds) return undefined;
-    const timer = window.setInterval(() => setResendSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [resendSeconds]);
-
-  const requestOtp = async () => {
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
-      toast.error('Please enter a valid email address first.');
-      return;
-    }
-    if (resendSeconds) return;
-    setOtpBusy(true);
-    setOtpStatus('');
-    try {
-      const response = await fetch('/api/email-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send', email }),
-      });
-      const data = await readJsonResponse(response);
-      if (!response.ok) throw new Error(data.error || 'Could not send the verification code.');
-      setOtp('');
-      setResendSeconds(data.resendAfter || 60);
-      setOtpStatus(`A 6-digit code was sent to ${email}.`);
-      setIsOtpModalOpen(true);
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const verifyOtp = async (event) => {
-    event.preventDefault();
-    setOtpBusy(true);
-    setOtpStatus('');
-    try {
-      const response = await fetch('/api/email-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify', email, otp }),
-      });
-      const data = await readJsonResponse(response);
-      if (!response.ok) throw new Error(data.error || 'That code could not be verified.');
-      setEmailVerified(true);
-      setIsOtpModalOpen(false);
-      setOtpStatus('Email verified. Continue with the rest of the form.');
-      window.setTimeout(() => document.getElementById('contact-phone')?.focus(), 0);
-    } catch (error) {
-      setOtpStatus(error.message);
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const readJsonResponse = async (response) => {
-    const responseText = await response.text();
-    try {
-      return responseText ? JSON.parse(responseText) : {};
-    } catch (error) {
-      throw new Error(`Email verification server returned an invalid response (${response.status}).`);
-    }
-  };
-
-  const handleEmailChange = (event) => {
-    setEmail(event.target.value);
-    setEmailVerified(false);
-    setOtpStatus('');
-  };
-
   const sendEmail = async (e) => {
     e.preventDefault();
-    if (!emailVerified) {
-      await requestOtp();
-      return;
-    }
     const phoneError = getPhoneNumberError(phoneNumber);
     if (!phoneNumber || phoneError) {
       setPhoneNumberError(phoneError);
@@ -258,7 +176,6 @@ const Contact = () => {
                   maxLength="30"
                   placeholder="Your Name"
                   required
-                  disabled={!emailVerified}
                   className="contact-control contact-control--icon"
                 />
               </div>
@@ -273,22 +190,9 @@ const Contact = () => {
                   required
                   name="email"
                   placeholder="Your Email"
-                  value={email}
-                  onChange={handleEmailChange}
                   className="contact-control contact-control--icon"
                 />
               </div>
-              <div className="contact-email-verification-row">
-                <span className={emailVerified ? 'contact-verified' : 'contact-unverified'}>
-                  {emailVerified ? 'Email verified' : 'Verify your email to continue'}
-                </span>
-                {!emailVerified && (
-                  <button type="button" className="contact-verify-button" onClick={requestOtp} disabled={otpBusy || resendSeconds > 0}>
-                    {otpBusy ? 'Sending…' : resendSeconds ? `Resend in ${resendSeconds}s` : 'Verify email'}
-                  </button>
-                )}
-              </div>
-              {otpStatus && <p className="contact-otp-status" role="status">{otpStatus}</p>}
             </div>
             <div className="contact-field">
               <label htmlFor="contact-phone">Phone</label>
@@ -299,7 +203,6 @@ const Contact = () => {
                 international
                 value={phoneNumber}
                 onChange={handlePhoneNumberChange}
-                disabled={!emailVerified}
                 required
                 placeholder="Phone Number"
                 aria-label="Phone Number"
@@ -330,7 +233,6 @@ const Contact = () => {
                   maxLength="100"
                   required
                   placeholder="Subject"
-                  disabled={!emailVerified}
                   className="contact-control contact-control--icon"
                 />
               </div>
@@ -343,7 +245,6 @@ const Contact = () => {
                 required
                 placeholder="Your Message"
                 onChange={inputHandler}
-                disabled={!emailVerified}
                 rows="6"
                 maxLength={maxCharacters}
                 aria-describedby="contact-message-count"
@@ -355,7 +256,7 @@ const Contact = () => {
             </div>
             <div className="contact-submit-row">
               <button type="submit" className="contact-submit-button">
-                {emailVerified ? contact.submitLabel : 'Verify email to continue'}
+                {contact.submitLabel}
                 <span aria-hidden="true">→</span>
               </button>
             </div>
@@ -371,35 +272,6 @@ const Contact = () => {
             <p>{message}</p>
             <button onClick={handleCloseModal} className="contact-modal-action">
               Close
-            </button>
-          </div>
-        </Modal>
-        <Modal isOpen={isOtpModalOpen} onClose={() => setIsOtpModalOpen(false)}>
-          <div className="contact-success-copy">
-            <p className="contact-eyebrow">Email verification</p>
-            <h2 id="contact-otp-title">Enter your code</h2>
-            <p>Enter the 6-digit code sent to {email}. It expires in 5 minutes.</p>
-            <form onSubmit={verifyOtp} className="contact-otp-form">
-              <label htmlFor="contact-otp">Verification code</label>
-              <input
-                id="contact-otp"
-                className="contact-control contact-otp-input"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength="6"
-                value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                required
-                aria-label="6-digit verification code"
-              />
-              {otpStatus && <p className="contact-otp-status" role="alert">{otpStatus}</p>}
-              <button type="submit" className="contact-modal-action" disabled={otpBusy || otp.length !== 6}>
-                {otpBusy ? 'Checking…' : 'Confirm email'}
-              </button>
-            </form>
-            <button type="button" className="contact-otp-resend" onClick={requestOtp} disabled={otpBusy || resendSeconds > 0}>
-              {resendSeconds ? `Resend available in ${resendSeconds}s` : 'Resend code'}
             </button>
           </div>
         </Modal>
