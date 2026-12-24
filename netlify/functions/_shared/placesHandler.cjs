@@ -476,20 +476,32 @@ const handlePlacesRequest = async ({ method, body }) => {
     }
     const { latitude, longitude } = body;
     const language = typeof body.language === 'string' ? body.language.trim() : 'all';
+    const date = typeof body.date === 'string' ? body.date.trim() : '';
     const radiusMiles = body.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    const today = new Date().toISOString().slice(0, 10);
+    const requestedDate = new Date(`${date}T00:00:00.000Z`);
+    const isValidFutureDate =
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(requestedDate.getTime()) &&
+      requestedDate.toISOString().slice(0, 10) === date &&
+      // The browser enforces tomorrow-or-later in the date input. Allow the
+      // server's UTC date as well because a user's local tomorrow can already
+      // be today's date in UTC.
+      date >= today;
     if (
       typeof latitude !== 'number' || typeof longitude !== 'number' ||
       !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
       latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
-      !MOVIE_LANGUAGE_OPTIONS.has(language) || typeof radiusMiles !== 'number' ||
+      !MOVIE_LANGUAGE_OPTIONS.has(language) || !isValidFutureDate ||
+      typeof radiusMiles !== 'number' ||
       !Number.isFinite(radiusMiles) || radiusMiles < MIN_RADIUS_MILES ||
       radiusMiles > MAX_RADIUS_MILES
     ) {
-      return jsonError(400, 'A supported movie language, valid coordinates, and a radius between 1 and 100 miles are required.');
+      return jsonError(400, 'A supported movie language, a future date, valid coordinates, and a radius between 1 and 100 miles are required.');
     }
 
     const url = new URL(SERPAPI_URL);
-    const query = language === 'all' ? 'movies near me' : `${language} movies near me`;
+    const query = `${language === 'all' ? '' : `${language} `}movies showtimes on ${date}`;
     url.searchParams.set('engine', 'google');
     url.searchParams.set('q', query);
     url.searchParams.set('ll', `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`);

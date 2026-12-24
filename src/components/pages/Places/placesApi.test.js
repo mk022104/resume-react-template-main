@@ -139,7 +139,7 @@ describe('OpenTripMap Places API handler', () => {
 
     const result = await handlePlacesRequest({
       method: 'POST',
-      body: { action: 'movies', language: 'all', latitude: 35.7, longitude: -78.8 },
+      body: { action: 'movies', language: 'all', date: '2027-01-15', latitude: 35.7, longitude: -78.8 },
     });
 
     expect(result.status).toBe(200);
@@ -153,7 +153,7 @@ describe('OpenTripMap Places API handler', () => {
     }));
     const requestUrl = new URL(global.fetch.mock.calls[0][0]);
     expect(requestUrl.searchParams.get('engine')).toBe('google');
-    expect(requestUrl.searchParams.get('q')).toBe('movies near me');
+    expect(requestUrl.searchParams.get('q')).toBe('movies showtimes on 2027-01-15');
     expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
   });
 

@@ -65,6 +65,14 @@ const MOVIE_LANGUAGES = [
   'Kannada', 'Bengali', 'Marathi', 'Punjabi', 'Korean', 'Japanese', 'Chinese', 'French',
 ];
 
+const getTomorrowDate = () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+  const day = String(tomorrow.getDate()).padStart(2, '0');
+  return `${tomorrow.getFullYear()}-${month}-${day}`;
+};
+
 const LOCATION_OPTIONS = {
   enableHighAccuracy: false,
   maximumAge: 300000,
@@ -156,10 +164,10 @@ const getGroceryStores = async (coordinates, radiusMiles, query, signal) => {
   return data;
 };
 
-const getMovies = async (coordinates, radiusMiles, language, signal) => {
+const getMovies = async (coordinates, radiusMiles, language, date, signal) => {
   const data = await requestPlaces(
     'movies',
-    { ...coordinates, radiusMiles, language },
+    { ...coordinates, radiusMiles, language, date },
     signal
   );
   if (!data || !Array.isArray(data.results)) {
@@ -321,26 +329,33 @@ const GroceryStoreCard = ({ store }) => {
 const MovieShowtimeCard = ({ showing }) => (
   <article className="place-card movie-showtime-card">
     <div className="place-card-content">
-      <div className="place-card-topline">
-        <span className="place-rating">
-          {showing.language === 'all' ? 'All languages' : showing.language}
-        </span>
-        <span className="place-distance">
-          {showing.releaseDate
-            ? `Release/showing: ${showing.releaseDate}`
-            : showing.dateLabel || 'Current showtimes'}
-        </span>
-      </div>
-      <div className="place-card-main movie-showtime-main">
+      <div className="movie-showtime-heading">
+        <span className="movie-showtime-label">Movie title</span>
         <h3>{showing.title}</h3>
-        {showing.theater ? <p className="gas-station-address">{showing.theater}</p> : null}
-        {showing.address ? <p className="gas-station-address">{showing.address}</p> : null}
       </div>
+      <dl className="movie-showtime-details">
+        <div className="movie-showtime-detail">
+          <dt>Language</dt>
+          <dd>{showing.language === 'all' ? 'All languages' : showing.language}</dd>
+        </div>
+        <div className="movie-showtime-detail">
+          <dt>Release/showing date</dt>
+          <dd>{showing.releaseDate || showing.dateLabel || 'Date unavailable'}</dd>
+        </div>
+        <div className="movie-showtime-detail">
+          <dt>Theater</dt>
+          <dd>{showing.theater || 'Theater listed by Google'}</dd>
+        </div>
+        <div className="movie-showtime-detail">
+          <dt>Address</dt>
+          <dd>{showing.address || 'Address unavailable'}</dd>
+        </div>
+      </dl>
       <div className="movie-showtime-meta">
-        <span>{showing.dateLabel || 'Showtime date'}</span>
-        <span>{showing.format || 'Standard'}</span>
+        <span><strong>Screening format:</strong> {showing.format || 'Standard'}</span>
       </div>
-      <div className="movie-showtime-times" aria-label={`${showing.title} showtimes`}>
+      <div className="movie-showtime-times" aria-label={`${showing.title} available showtimes`}>
+        <strong>Available showtimes</strong>
         {showing.times.length
           ? showing.times.map((time) => <span key={time}>{time}</span>)
           : <span>Times unavailable</span>}
@@ -379,6 +394,7 @@ const Places = () => {
   const [movieShowtimesLoading, setMovieShowtimesLoading] = useState(false);
   const [movieShowtimesError, setMovieShowtimesError] = useState('');
   const [movieLanguage, setMovieLanguage] = useState(MOVIE_LANGUAGES[0]);
+  const [movieDate, setMovieDate] = useState(getTomorrowDate);
   const [category, setCategory] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
@@ -504,7 +520,7 @@ const Places = () => {
       return;
     }
     if (nextCategory === 'movies') {
-      await handleMovieLanguageChange(movieLanguage);
+      await handleMovieLanguageChange(movieLanguage, movieDate);
       return;
     }
     if (nextCategory !== 'gas-stations' || !coordinates) return;
@@ -526,25 +542,34 @@ const Places = () => {
     }
   };
 
-  const handleMovieLanguageChange = async (nextLanguage) => {
+  const handleMovieLanguageChange = async (nextLanguage, nextDate = movieDate) => {
     setMovieLanguage(nextLanguage);
     if (!coordinates) return;
     const isCurrent = movieShowtimesCoordinates &&
       movieShowtimesCoordinates.latitude === coordinates.latitude &&
       movieShowtimesCoordinates.longitude === coordinates.longitude &&
       movieShowtimesCoordinates.radiusMiles === radiusMiles &&
-      movieShowtimesCoordinates.language === nextLanguage;
+      movieShowtimesCoordinates.language === nextLanguage &&
+      movieShowtimesCoordinates.date === nextDate;
     if (isCurrent || movieShowtimesLoading) return;
     setMovieShowtimesLoading(true);
     setMovieShowtimesError('');
     try {
-      const results = await getMovies(coordinates, radiusMiles, nextLanguage);
+      const results = await getMovies(coordinates, radiusMiles, nextLanguage, nextDate);
       setMovieShowtimes(results);
-      setMovieShowtimesCoordinates({ ...coordinates, radiusMiles, language: nextLanguage });
+      setMovieShowtimesCoordinates({ ...coordinates, radiusMiles, language: nextLanguage, date: nextDate });
     } catch (error) {
       setMovieShowtimesError(error.message);
     } finally {
       setMovieShowtimesLoading(false);
+    }
+  };
+
+  const handleMovieDateChange = async (event) => {
+    const nextDate = event.target.value;
+    setMovieDate(nextDate);
+    if (category === 'movies') {
+      await handleMovieLanguageChange(movieLanguage, nextDate);
     }
   };
 
@@ -906,12 +931,24 @@ const Places = () => {
           ) : null}
 
           {category === 'movies' ? (
-            <div className="places-categories places-subcategories" role="group" aria-label="Filter movies by language">
-              {MOVIE_LANGUAGES.map((item) => (
-                <button className={`places-category ${movieLanguage === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={movieLanguage === item} onClick={() => handleMovieLanguageChange(item)}>
-                  {item === 'all' ? 'All languages' : item}
-                </button>
-              ))}
+            <div className="places-movie-controls">
+              <label className="places-movie-date" htmlFor="places-movie-date">
+                Future date
+                <input
+                  id="places-movie-date"
+                  type="date"
+                  min={getTomorrowDate()}
+                  value={movieDate}
+                  onChange={handleMovieDateChange}
+                />
+              </label>
+              <div className="places-categories places-subcategories" role="group" aria-label="Filter movies by language">
+                {MOVIE_LANGUAGES.map((item) => (
+                  <button className={`places-category ${movieLanguage === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={movieLanguage === item} onClick={() => handleMovieLanguageChange(item, movieDate)}>
+                    {item === 'all' ? 'All languages' : item}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
 
