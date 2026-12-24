@@ -11,10 +11,10 @@ export default async function emailOtp(request) {
     });
   } catch (error) {
     console.error('Email OTP function error:', error);
-    const knownError = error.message?.startsWith('MAILJET_') || error.message?.startsWith('Mailjet ')
+    const knownError = error.message?.startsWith('SENDPULSE_') || error.message?.startsWith('SendPulse ')
       ? error.message
       : error.name === 'AbortError'
-        ? 'Mailjet did not respond within 10 seconds. Check the network or Mailjet service status.'
+        ? 'SendPulse did not respond within 10 seconds. Check the network or SendPulse service status.'
         : 'Email verification service is not configured or temporarily unavailable.';
     return new Response(JSON.stringify({
       error: knownError,

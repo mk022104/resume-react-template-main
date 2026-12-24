@@ -4,7 +4,7 @@ const OTP_TTL_SECONDS = 5 * 60;
 const RESEND_COOLDOWN_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
 const OTP_KEY_PREFIX = 'portfolio:contact:email-otp:';
-const SENDER_EMAIL = 'Madhu.ganga2018@gmail.com';
+const SENDER_EMAIL = process.env.SENDPULSE_FROM_EMAIL || 'Madhu.ganga2018@gmail.com';
 const otpRecords = new Map();
 
 const json = (body, status = 200) => ({ status, body });
@@ -25,30 +25,29 @@ const otpHash = (otp, salt) => {
 
 const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
 
-const sendMailjetEmail = async (email, otp) => {
-  const apiKey = process.env.MAILJET_API_KEY;
-  const secretKey = process.env.MAILJET_SECRET_KEY;
-  if (!apiKey || !secretKey) throw new Error('MAILJET_API_KEY or MAILJET_SECRET_KEY is not configured.');
+const sendSendPulseEmail = async (email, otp) => {
+  const apiKey = process.env.SENDPULSE_API_KEY;
+  if (!apiKey) throw new Error('SENDPULSE_API_KEY is not configured.');
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
   let response;
   try {
-    response = await fetch('https://api.mailjet.com/v3.1/send', {
+    response = await fetch('https://api.sendpulse.com/smtp/emails', {
       method: 'POST',
       headers: {
         accept: 'application/json',
-        authorization: `Basic ${Buffer.from(`${apiKey}:${secretKey}`).toString('base64')}`,
+        authorization: `Bearer ${apiKey}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        Messages: [{
-          From: { Email: SENDER_EMAIL, Name: 'Portfolio' },
-          To: [{ Email: email }],
-          Subject: 'Your email verification code',
-          TextPart: `Your verification code is ${otp}. This code expires in 5 minutes.`,
-          HTMLPart: `<p>Your verification code is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. If you did not request it, you can ignore this email.</p>`,
-        }],
+        email: {
+          from: { email: SENDER_EMAIL, name: 'Portfolio' },
+          to: [{ email }],
+          subject: 'Your email verification code',
+          text: `Your verification code is ${otp}. This code expires in 5 minutes. If you did not request it, you can ignore this email.`,
+          html: Buffer.from(`<p>Your verification code is <strong>${otp}</strong>.</p><p>This code expires in 5 minutes. If you did not request it, you can ignore this email.</p>`).toString('base64'),
+        },
       }),
       signal: controller.signal,
     });
@@ -57,14 +56,13 @@ const sendMailjetEmail = async (email, otp) => {
   }
   if (!response.ok) {
     const providerError = await response.json().catch(() => null);
-    if (response.status === 401 || response.status === 403) {
-      throw new Error('Mailjet rejected the API Key or Secret Key. Check that both credentials are valid.');
-    }
-    if (response.status === 400) {
-      throw new Error('Mailjet rejected the sender address. Verify Madhu.ganga2018@gmail.com in Mailjet.');
-    }
-    throw new Error(providerError?.ErrorMessage || providerError?.message || `Mailjet email request failed (${response.status}).`);
+    const detail = providerError?.message || providerError?.error_description || providerError?.error;
+    throw new Error(detail
+      ? `SendPulse email request failed: ${detail}`
+      : `SendPulse email request failed (${response.status}).`);
   }
+  const result = await response.json().catch(() => null);
+  if (result?.result === false) throw new Error('SendPulse did not accept the verification email.');
 };
 
 module.exports = async function handleEmailOtp({ method, body }) {
@@ -97,7 +95,7 @@ module.exports = async function handleEmailOtp({ method, body }) {
     };
     await otpStore.setJSON(key, record);
     try {
-      await sendMailjetEmail(email, otp);
+      await sendSendPulseEmail(email, otp);
     } catch (error) {
       await otpStore.delete(key);
       throw error;

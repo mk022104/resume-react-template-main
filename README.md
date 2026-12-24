@@ -10,13 +10,13 @@ incorrect attempts, and have a 60-second resend cooldown. Configure these
 server-side variables in Netlify or the local Netlify environment:
 
 ```bash
-MAILJET_API_KEY=your_mailjet_public_api_key
-MAILJET_SECRET_KEY=your_mailjet_private_secret_key
+SENDPULSE_API_KEY=your_sendpulse_api_key
+SENDPULSE_FROM_EMAIL=your_verified_sender@example.com
 ```
 
-Mailjet API credentials are required for this flow. OTP records are kept
-server-side and the configured portfolio sender address must be verified in
-Mailjet. Never use a `REACT_APP_` prefix or commit either credential.
+SendPulse API credentials are required for this flow. Generate a static API key
+in SendPulse and configure an activated SMTP account with a verified sender
+address. Never use a `REACT_APP_` prefix or commit the API key.
 
 ## Automatic light and dark theme
 
