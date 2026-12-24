@@ -360,6 +360,16 @@ const getSerpApiMovieResults = (data, language) => {
   return results;
 };
 
+const formatMovieDateForSearch = (date) => {
+  const parsedDate = new Date(`${date}T00:00:00.000Z`);
+  return parsedDate.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
 const handlePlacesRequest = async ({ method, body }) => {
   if (method !== 'POST') {
     return jsonError(405, 'Method not allowed.');
@@ -500,21 +510,36 @@ const handlePlacesRequest = async ({ method, body }) => {
       return jsonError(400, 'A supported movie language, a future date, valid coordinates, and a radius between 1 and 100 miles are required.');
     }
 
-    const url = new URL(SERPAPI_URL);
-    const query = `${language === 'all' ? '' : `${language} `}movies showtimes on ${date}`;
-    url.searchParams.set('engine', 'google');
-    url.searchParams.set('q', query);
-    url.searchParams.set('ll', `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`);
-    url.searchParams.set('hl', 'en');
-    url.searchParams.set('api_key', apiKey);
-    const result = await requestSerpApi(url.toString(), apiKey);
-    if (result.status !== 200) return result;
+    const languagePrefix = language === 'all' ? '' : `${language} `;
+    const readableDate = formatMovieDateForSearch(date);
+    const queries = [
+      `${languagePrefix}movies in theaters ${readableDate}`,
+      `${languagePrefix}movie showtimes ${readableDate}`,
+      `${languagePrefix}movies releasing ${readableDate}`,
+    ];
+    let result;
+    let query = queries[0];
+    let movieResults = [];
+    for (const candidateQuery of queries) {
+      const url = new URL(SERPAPI_URL);
+      url.searchParams.set('engine', 'google');
+      url.searchParams.set('q', candidateQuery);
+      url.searchParams.set('ll', `@${latitude},${longitude},${getSearchZoom(radiusMiles)}z`);
+      url.searchParams.set('hl', 'en');
+      url.searchParams.set('api_key', apiKey);
+      result = await requestSerpApi(url.toString(), apiKey);
+      if (result.status !== 200) return result;
+      query = candidateQuery;
+      movieResults = getSerpApiMovieResults(result.body, language);
+      if (movieResults.length) break;
+    }
     return {
       status: 200,
       body: {
         language,
         query,
-        results: getSerpApiMovieResults(result.body, language),
+        requestedDate: date,
+        results: movieResults,
       },
     };
   }

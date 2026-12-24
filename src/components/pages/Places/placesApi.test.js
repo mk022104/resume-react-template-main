@@ -153,7 +153,7 @@ describe('OpenTripMap Places API handler', () => {
     }));
     const requestUrl = new URL(global.fetch.mock.calls[0][0]);
     expect(requestUrl.searchParams.get('engine')).toBe('google');
-    expect(requestUrl.searchParams.get('q')).toBe('movies showtimes on 2027-01-15');
+    expect(requestUrl.searchParams.get('q')).toBe('movies in theaters January 15, 2027');
     expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
   });
 
