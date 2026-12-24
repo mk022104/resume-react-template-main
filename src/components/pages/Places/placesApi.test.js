@@ -120,43 +120,6 @@ describe('OpenTripMap Places API handler', () => {
     expect(requestUrl.searchParams.get('api_key')).toBe('test-serpapi-gas-key');
   });
 
-  it('returns movie release/showing dates, theaters, formats, times, and booking links', async () => {
-    global.fetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({
-        showtimes: [{
-          day: 'Today',
-          date: 'Dec 24',
-          theaters: [{
-            name: 'Downtown Cinema',
-            address: '20 Main Street',
-            link: 'https://www.google.com/search?q=downtown+cinema',
-            showing: [{ type: 'IMAX', time: ['6:00pm', '9:15pm'] }],
-          }],
-        }],
-      }),
-    });
-
-    const result = await handlePlacesRequest({
-      method: 'POST',
-      body: { action: 'movies', language: 'all', date: '2027-01-15', latitude: 35.7, longitude: -78.8 },
-    });
-
-    expect(result.status).toBe(200);
-    expect(result.body.results[0]).toEqual(expect.objectContaining({
-      language: 'all',
-      dateLabel: 'Dec 24',
-      theater: 'Downtown Cinema',
-      format: 'IMAX',
-      times: ['6:00pm', '9:15pm'],
-      bookingUrl: 'https://www.google.com/search?q=downtown+cinema',
-    }));
-    const requestUrl = new URL(global.fetch.mock.calls[0][0]);
-    expect(requestUrl.searchParams.get('engine')).toBe('google');
-    expect(requestUrl.searchParams.get('q')).toBe('movies in theaters January 15, 2027');
-    expect(requestUrl.searchParams.get('ll')).toBe('@35.7,-78.8,14z');
-  });
-
   it('searches around browser coordinates and ranks popular places first', async () => {
     global.fetch.mockResolvedValue({
       ok: true,
