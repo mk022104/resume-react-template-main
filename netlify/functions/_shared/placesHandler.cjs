@@ -440,8 +440,8 @@ const handlePlacesRequest = async ({ method, body }) => {
     url.searchParams.set('lat', String(latitude));
     url.searchParams.set('lon', String(longitude));
     url.searchParams.set('radius', String(Math.round(radiusMiles * METERS_PER_MILE)));
-    url.searchParams.set('category', 'movie_theater');
-    url.searchParams.set('limit', '100');
+    url.searchParams.set('category', 'cinema');
+    url.searchParams.set('limit', '20');
     const result = await requestLatLng(url.toString(), apiKey);
     if (result.status !== 200) return result;
     return {
