@@ -25,7 +25,7 @@
   min-width: 0;
 }
 
-.primary-nav-label {
+.primary-nav-label-shell {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -39,6 +39,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.primary-nav-label {
+  color: inherit;
 }
 
 .primary-nav-label-mark,
@@ -273,7 +277,7 @@
     gap: 0.5rem;
   }
 
-  .primary-nav-label {
+  .primary-nav-label-shell {
     padding-right: 0.65rem;
     padding-left: 0.65rem;
   }
@@ -296,7 +300,7 @@
   border-color: var(--theme-border);
 }
 
-:root[data-theme='dark'] .primary-nav-label {
+:root[data-theme='dark'] .primary-nav-label-shell {
   background: #4338ca;
 }
 

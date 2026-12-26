@@ -162,9 +162,9 @@ const Navbar = () => {
         onKeyDown={closeMenuOnEscape}
       >
         <div className="primary-nav-mobile-header">
-          <span className="primary-nav-label text-white">
+          <span className="primary-nav-label-shell text-white">
             <span className="primary-nav-label-mark" aria-hidden="true">MG</span>
-            <span className="primary-nav-label-text">Navigation</span>
+            <span className="primary-nav-label primary-nav-label-text">Navigation</span>
           </span>
           <button
             ref={menuButtonRef}
