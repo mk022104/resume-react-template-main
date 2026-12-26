@@ -27,6 +27,25 @@ import AnalyticsRouteTracker from '../../Analytics/AnalyticsRouteTracker';
 import './Navbar.css';
 import { usePortfolioData } from '../../../context/PortfolioContext';
 
+const NAVIGATION_ICONS = {
+  '/about': '⌂',
+  '/services': '✦',
+  '/portfolio': '▦',
+  '/qualification': '◇',
+  '/contact': '↗',
+  '/group': '◎',
+  '/weather': '☼',
+  '/places': '⌖',
+  '/flight-details': '✈',
+  '/file-converter': '⇩',
+  '/rentals': '⌂',
+  '/hotels': '▥',
+  '/restaurants': '◌',
+  '/news': '≡',
+  '/stocks': '↗',
+  '/resume-checker': '✓',
+};
+
 const updateMetaTag = (selector, attribute, value, content) => {
   let metaTag = document.head.querySelector(selector);
   if (!metaTag) {
@@ -144,7 +163,8 @@ const Navbar = () => {
       >
         <div className="primary-nav-mobile-header">
           <span className="primary-nav-label text-white">
-            Navigation
+            <span className="primary-nav-label-mark" aria-hidden="true">MG</span>
+            <span className="primary-nav-label-text">Navigation</span>
           </span>
           <button
             ref={menuButtonRef}
@@ -155,8 +175,20 @@ const Navbar = () => {
             aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setIsMenuOpen((open) => !open)}
           >
+            <span className="primary-nav-toggle-icon" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
             <span aria-hidden="true">{isMenuOpen ? 'Close' : 'Menu'}</span>
           </button>
+        </div>
+        <div className="primary-nav-brand" aria-hidden="true">
+          <span className="primary-nav-brand-mark">MG</span>
+          <span className="primary-nav-brand-copy">
+            <strong>Navigate</strong>
+            <small>Explore the portfolio</small>
+          </span>
         </div>
         <ul
           id="primary-navigation"
@@ -257,6 +289,9 @@ const LinkItem = ({ item, onSelect }) => {
           });
         }}
       >
+        <span className="primary-nav-link-icon" aria-hidden="true">
+          {NAVIGATION_ICONS[to] || '•'}
+        </span>
         {title}
       </NavLink>
     </li>

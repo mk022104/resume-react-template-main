@@ -6,10 +6,11 @@
   margin: 1.25rem 0;
   border: 1px solid var(--theme-border);
   border-radius: 1rem;
-  background: var(--theme-surface);
+  background: color-mix(in srgb, var(--theme-surface) 92%, transparent);
   padding: 0.65rem;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(18px);
 }
 
 .primary-nav--scrolled {
@@ -25,6 +26,9 @@
 }
 
 .primary-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
   border-radius: 0.65rem;
   background: #312e81;
@@ -35,6 +39,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.primary-nav-label-mark,
+.primary-nav-brand-mark {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: 0 0 1.65rem;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
 }
 
 .primary-nav-toggle {
@@ -51,12 +70,33 @@
   font-size: 0.82rem;
   font-weight: 650;
   touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
 }
 
 .primary-nav-toggle:hover {
   border-color: #818cf8;
   background: #eef2ff;
   color: #312e81;
+}
+
+.primary-nav-toggle-icon {
+  display: grid;
+  gap: 0.19rem;
+  width: 0.9rem;
+}
+
+.primary-nav-toggle-icon i {
+  display: block;
+  height: 0.1rem;
+  border-radius: 99px;
+  background: currentColor;
+}
+
+.primary-nav-brand {
+  display: none;
 }
 
 .primary-nav-list {
@@ -107,14 +147,39 @@
   touch-action: manipulation;
 }
 
+.primary-nav-link-icon {
+  display: grid;
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: 0 0 1.45rem;
+  place-items: center;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--theme-accent) 10%, var(--theme-surface));
+  color: var(--theme-accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
 .primary-nav-link:hover {
   background: #eef2ff;
   color: #312e81;
 }
 
+.primary-nav-link:hover .primary-nav-link-icon {
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-surface));
+}
+
 .primary-nav-link--active,
 .primary-nav-link--active:hover {
-  background: #4338ca;
+  background: linear-gradient(135deg, var(--theme-accent), #3730a3);
+  color: #fff;
+  box-shadow: 0 0.35rem 0.8rem var(--theme-accent-shadow);
+}
+
+.primary-nav-link--active .primary-nav-link-icon,
+.primary-nav-link--active:hover .primary-nav-link-icon {
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
 
@@ -143,6 +208,37 @@
     backdrop-filter: blur(16px);
   }
 
+  .primary-nav-brand {
+    display: inline-flex;
+    min-width: 10.5rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0 0.65rem 0 0.35rem;
+  }
+
+  .primary-nav-brand-mark {
+    border-color: color-mix(in srgb, var(--theme-accent) 24%, var(--theme-border));
+    background: color-mix(in srgb, var(--theme-accent) 12%, var(--theme-surface));
+    color: var(--theme-accent);
+  }
+
+  .primary-nav-brand-copy {
+    display: grid;
+    gap: 0.08rem;
+  }
+
+  .primary-nav-brand-copy strong {
+    color: var(--theme-text);
+    font-size: 0.73rem;
+    letter-spacing: 0.02em;
+  }
+
+  .primary-nav-brand-copy small {
+    color: var(--theme-muted);
+    font-size: 0.58rem;
+    white-space: nowrap;
+  }
+
   .primary-nav-mobile-header {
     display: none;
   }
@@ -168,6 +264,7 @@
     padding-left: 0.75rem;
     white-space: nowrap;
     text-align: left;
+    gap: 0.38rem;
   }
 }
 
@@ -219,8 +316,19 @@
   color: var(--theme-muted);
 }
 
+:root[data-theme='dark'] .primary-nav-link-icon {
+  background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-bg));
+  color: #a5b4fc;
+}
+
 :root[data-theme='dark'] .primary-nav-link--active,
 :root[data-theme='dark'] .primary-nav-link--active:hover {
-  background: #818cf8;
-  color: #111827;
+  background: linear-gradient(135deg, #6366f1, #4338ca);
+  color: #fff;
+}
+
+:root[data-theme='dark'] .primary-nav-link--active .primary-nav-link-icon,
+:root[data-theme='dark'] .primary-nav-link--active:hover .primary-nav-link-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
 }

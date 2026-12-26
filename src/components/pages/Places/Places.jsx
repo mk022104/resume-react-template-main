@@ -900,13 +900,13 @@ const Places = () => {
             </span>
           </div>
 
-          <div className="places-filter-panel">
+          <nav className="places-filter-panel" aria-label="Places category navigation">
             <div className="places-filter-heading">
               <div>
-                <span className="places-filter-kicker">DISCOVER BY TYPE</span>
-                <p>What would you like to explore?</p>
+                <span className="places-filter-kicker">CATEGORY NAVIGATION</span>
+                <p>Explore places by type</p>
               </div>
-              <span className="places-filter-hint">Choose one category</span>
+              <span className="places-filter-hint">{activeCategory?.label || 'All places'} selected</span>
             </div>
             <div
               className="places-categories places-category-grid"
@@ -931,7 +931,7 @@ const Places = () => {
                 </button>
               ))}
             </div>
-          </div>
+          </nav>
 
           {category === 'groceries' ? (
             <div className="places-subcategory-panel" role="group" aria-label="Filter grocery stores by subcategory">

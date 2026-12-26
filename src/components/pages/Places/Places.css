@@ -322,8 +322,13 @@
 }
 
 .places-filter-panel {
-  position: relative;
+  position: sticky;
+  top: 1rem;
   overflow: hidden;
+  z-index: 4;
+  border-color: color-mix(in srgb, var(--theme-accent) 28%, var(--theme-border));
+  background: color-mix(in srgb, var(--theme-surface) 92%, transparent);
+  backdrop-filter: blur(14px);
 }
 
 .places-filter-panel::before {
@@ -345,6 +350,13 @@
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.85rem;
+}
+
+.places-filter-heading {
+  position: relative;
+  z-index: 1;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-border) 78%, transparent);
+  padding-bottom: 0.75rem;
 }
 
 .places-filter-heading p,
@@ -460,9 +472,10 @@
 
 .places-category--active {
   border-color: var(--theme-accent);
-  background: var(--theme-accent);
+  background: linear-gradient(145deg, var(--theme-accent), color-mix(in srgb, var(--theme-accent) 78%, #111827));
   color: #fff;
-  box-shadow: 0 0.45rem 1rem var(--theme-accent-shadow);
+  box-shadow: 0 0.65rem 1.25rem var(--theme-accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
 }
 
 .places-category--active .places-category-icon {
@@ -487,6 +500,17 @@
   position: absolute;
   top: 0.65rem;
   right: 0.65rem;
+}
+
+.places-category-grid .places-category--active::after {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.55rem;
+  left: 0.8rem;
+  height: 0.18rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.65);
+  content: '';
 }
 
 .places-subcategory-panel {
@@ -947,6 +971,10 @@
     gap: 0.5rem;
     overflow: visible;
     padding: 0;
+  }
+
+  .places-filter-panel {
+    position: static;
   }
 
   .places-category {
