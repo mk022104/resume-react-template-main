@@ -523,12 +523,30 @@ export function getSpecificFieldReply(question) {
 
   return null;
 }
+function normalizeMatchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function containsWholeTerm(question, term) {
+  const q = ` ${normalizeMatchText(question)} `;
+  const normalizedTerm = normalizeMatchText(term);
+  const variants = [normalizedTerm];
+  if (normalizedTerm.endsWith('s')) {
+    variants.push(normalizedTerm.slice(0, -1));
+  } else {
+    variants.push(`${normalizedTerm}s`);
+  }
+  return variants.some((variant) => variant.length > 1 && q.includes(` ${variant} `));
+}
+
 function scoreEntry(question, entry) {
-  const q = question.toLowerCase();
   let score = 0;
   for (const key of entry.keys) {
-    if (q.includes(key)) {
-      score += key.split(' ').length;
+    if (containsWholeTerm(question, key)) {
+      score += normalizeMatchText(key).split(' ').length;
     }
   }
   return score;
@@ -569,8 +587,7 @@ const GENERAL_PATTERNS = [
 ];
 
 function looksPersonal(question) {
-  const q = question.toLowerCase();
-  return PERSONAL_HINTS.some((h) => q.includes(h));
+  return PERSONAL_HINTS.some((hint) => containsWholeTerm(question, hint));
 }
 
 function looksGeneral(question) {
@@ -683,22 +700,19 @@ export async function getWikipediaReply(question) {
 }
 
 /**
- * Prefer AI (ChatGPT-style). Fallbacks: personal FAQ, then Wikipedia.
+ * Prefer the Google-backed AI route. Wikipedia is intentionally not used as
+ * an assistant fallback because general results should come from Google.
  */
 export async function getGeneralReply(question) {
   const { askChatGPTStyle } = await import('./askAI');
   const aiReply = await askChatGPTStyle(question);
   if (aiReply) return aiReply;
-
-  const wiki = await getWikipediaReply(question);
-  if (wiki) return wiki;
-
   return null;
 }
 
 /**
  * Full assistant — specific fields first (phone/email/location only),
- * then AI, then broader resume FAQ, then Wikipedia.
+ * then Google-backed AI, then the broader resume FAQ.
  */
 export async function getAssistantReply(question) {
   const trimmed = (question || '').trim();
@@ -710,7 +724,7 @@ export async function getAssistantReply(question) {
   const specific = getSpecificFieldReply(trimmed);
   if (specific) return specific;
 
-  // 1) Real AI (Netlify Gateway, SerpApi Gemini fallback, or local direct fallback)
+  // 1) Google-backed AI (Vercel/Netlify SerpApi route or Gemini fallback)
   try {
     const { askChatGPTStyle } = await import('./askAI');
     const aiReply = await askChatGPTStyle(trimmed);
@@ -723,15 +737,9 @@ export async function getAssistantReply(question) {
   const personal = getPersonalReply(trimmed);
   if (personal.matched) return personal.answer;
 
-  // 3) Wikipedia for general topics
-  const wiki = await getWikipediaReply(trimmed);
-  if (wiki) return wiki;
-
   return (
-    'AI service is not connected yet.\n\n' +
-    'Configure one server-side option and restart the app:\n' +
-    '• Enable Netlify AI for /api/chat, or\n' +
-    '• Add SERPAPI_GEMINI_API_KEY to .env for the SerpApi Google Gemini fallback.\n\n' +
-    'Until then I can still answer Madhukar resume questions (skills, jobs, education, contact).'
+    'I could not reach Google Search right now.\n\n' +
+    'Please configure SERPAPI_GEMINI_API_KEY or GEMINI_API_KEY on the server and try again.\n\n' +
+    'I can still answer Madhukar resume questions (skills, jobs, education, contact).'
   );
 }
