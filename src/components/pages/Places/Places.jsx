@@ -7,42 +7,42 @@ const METERS_PER_MILE = 1609.344;
 const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 
 const CATEGORIES = [
-  { id: 'all', label: 'All places', icon: '✦' },
-  { id: 'gas-stations', label: 'Gas Stations', icon: '⛽', terms: [] },
-  { id: 'groceries', label: 'Groceries', icon: '▦', terms: [] },
-  { id: 'movies', label: 'Movie Theaters', icon: '▶', terms: [] },
+  { id: 'all', label: 'All places', icon: '✦', description: 'Everything nearby' },
+  { id: 'gas-stations', label: 'Gas Stations', icon: '⛽', description: 'Fuel & essentials', terms: [] },
+  { id: 'groceries', label: 'Groceries', icon: '▦', description: 'Markets & stores', terms: [] },
+  { id: 'movies', label: 'Movie Theaters', icon: '▶', description: 'Films on now', terms: [] },
   {
     id: 'attractions',
-    label: 'Attractions', icon: '⌖',
+    label: 'Attractions', icon: '⌖', description: 'Things to see',
     terms: ['attraction', 'tourist', 'sight', 'architecture', 'cultural'],
   },
   {
     id: 'theaters',
-    label: 'Theaters', icon: '▣',
+    label: 'Theaters', icon: '▣', description: 'Live performances',
     terms: ['theatre', 'theater', 'cinema'],
   },
-  { id: 'parks', label: 'Parks', icon: '⌁', terms: ['park'] },
-  { id: 'museums', label: 'Museums', icon: '▤', terms: ['museum'] },
+  { id: 'parks', label: 'Parks', icon: '⌁', description: 'Green spaces', terms: ['park'] },
+  { id: 'museums', label: 'Museums', icon: '▤', description: 'Culture & history', terms: ['museum'] },
   {
     id: 'monuments',
-    label: 'Monuments', icon: '◆',
+    label: 'Monuments', icon: '◆', description: 'Landmarks & heritage',
     terms: ['monument', 'memorial', 'historic'],
   },
   {
     id: 'hindu-temples',
-    label: 'Hindu Temples', icon: 'ॐ',
+    label: 'Hindu Temples', icon: 'ॐ', description: 'Places of worship',
     terms: ['hindu_temples'],
   },
-  { id: 'churches', label: 'Churches', icon: '✚', terms: ['churches'] },
-  { id: 'beaches', label: 'Beaches', icon: '≈', terms: ['beach'] },
+  { id: 'churches', label: 'Churches', icon: '✚', description: 'Places of worship', terms: ['churches'] },
+  { id: 'beaches', label: 'Beaches', icon: '≈', description: 'Sun, sand & water', terms: ['beach'] },
   {
     id: 'nature',
-    label: 'Nature', icon: '❋',
+    label: 'Nature', icon: '❋', description: 'Outdoors & trails',
     terms: ['natural', 'nature', 'park', 'forest', 'waterfall', 'mountain', 'lake'],
   },
   {
     id: 'viewpoints',
-    label: 'Viewpoints', icon: '◉',
+    label: 'Viewpoints', icon: '◉', description: 'Scenic overlooks',
     terms: ['view_point', 'viewpoint', 'observation_point'],
   },
 ];
@@ -909,7 +909,7 @@ const Places = () => {
               <span className="places-filter-hint">Choose one category</span>
             </div>
             <div
-              className="places-categories"
+              className="places-categories places-category-grid"
               role="group"
               aria-label="Filter places by category"
             >
@@ -920,11 +920,13 @@ const Places = () => {
                   }`}
                   type="button"
                   key={item.id}
+                  aria-label={item.label}
                   aria-pressed={category === item.id}
                   onClick={() => handleCategoryChange(item.id)}
                 >
                   <span className="places-category-icon" aria-hidden="true">{item.icon}</span>
                   <span className="places-category-label">{item.label}</span>
+                  <span className="places-category-description" aria-hidden="true">{item.description}</span>
                   {category === item.id ? <span className="places-category-check" aria-hidden="true">✓</span> : null}
                 </button>
               ))}
@@ -942,7 +944,7 @@ const Places = () => {
               </div>
               <div className="places-categories places-subcategories">
               {GROCERY_SUBCATEGORIES.map((item) => (
-                <button className={`places-category ${grocerySubcategory === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={grocerySubcategory === item} onClick={() => handleGrocerySubcategoryChange(item)}><span className="places-category-label">{item}</span>{grocerySubcategory === item ? <span className="places-category-check" aria-hidden="true">✓</span> : null}</button>
+                <button className={`places-category ${grocerySubcategory === item ? 'places-category--active' : ''}`} type="button" key={item} aria-label={item} aria-pressed={grocerySubcategory === item} onClick={() => handleGrocerySubcategoryChange(item)}><span className="places-category-label">{item}</span>{grocerySubcategory === item ? <span className="places-category-check" aria-hidden="true">✓</span> : null}</button>
               ))}
               </div>
             </div>

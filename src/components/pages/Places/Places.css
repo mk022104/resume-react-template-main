@@ -398,18 +398,22 @@
   padding: 0;
 }
 
+.places-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+}
+
 .places-category {
-  display: inline-flex;
-  min-height: 3.15rem;
-  flex: 1 1 8.5rem;
-  max-width: 12rem;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.55rem;
+  position: relative;
+  display: grid;
+  min-height: 5.5rem;
+  align-content: center;
+  justify-items: start;
+  gap: 0.25rem;
   border: 1px solid var(--theme-border);
-  border-radius: 0.8rem;
+  border-radius: 0.95rem;
   background: var(--theme-bg);
-  padding: 0.55rem 0.7rem;
+  padding: 0.75rem;
   color: var(--theme-muted);
   cursor: pointer;
   font: inherit;
@@ -443,6 +447,15 @@
 .places-category-label {
   min-width: 0;
   flex: 1;
+  color: var(--theme-text);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.places-category-description {
+  color: var(--theme-muted);
+  font-size: 0.61rem;
+  line-height: 1.25;
 }
 
 .places-category--active {
@@ -457,6 +470,11 @@
   color: #fff;
 }
 
+.places-category--active .places-category-label,
+.places-category--active .places-category-description {
+  color: #fff;
+}
+
 .places-category-check {
   display: grid;
   width: 1.1rem;
@@ -466,6 +484,9 @@
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 50%;
   font-size: 0.62rem;
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
 }
 
 .places-subcategory-panel {
@@ -498,12 +519,23 @@
 }
 
 .places-subcategories .places-category {
-  min-height: 2.45rem;
+  display: inline-flex;
+  min-height: 2.35rem;
   flex: 0 1 auto;
   max-width: none;
   border-radius: 999px;
   padding: 0.45rem 0.75rem;
   font-size: 0.68rem;
+}
+
+.places-subcategories .places-category-label {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.places-subcategories .places-category-check {
+  position: static;
 }
 
 .places-subcategories .places-category-check {
@@ -920,13 +952,18 @@
   .places-category {
     width: 100%;
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: 5rem;
     max-width: none;
     flex: initial;
     padding: 0.5rem 0.4rem;
     text-align: center;
     white-space: normal;
     line-height: 1.25;
+  }
+
+  .places-subcategories .places-category {
+    min-height: 2.35rem;
+    padding: 0.45rem 0.65rem;
   }
 
   .places-categories:not(.places-subcategories) .places-category:first-child {
