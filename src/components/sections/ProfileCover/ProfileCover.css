@@ -3,6 +3,17 @@
   background: #111827;
 }
 
+.profile-cover::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(36, 43, 35, 0.04) 20%, rgba(36, 43, 35, 0.36) 100%),
+    linear-gradient(110deg, rgba(193, 169, 137, 0.18), transparent 45%, rgba(167, 190, 170, 0.16));
+  content: "";
+  pointer-events: none;
+}
+
 .profile-cover__image {
   position: absolute;
   inset: 0;

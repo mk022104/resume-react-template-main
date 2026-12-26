@@ -10,23 +10,23 @@ body {
   min-width: 320px;
   background-color: var(--theme-bg);
   background-image:
-    radial-gradient(circle at 8% -4%, rgba(99, 102, 241, 0.11), transparent 32rem),
-    radial-gradient(circle at 96% 8%, rgba(14, 165, 233, 0.08), transparent 28rem),
-    linear-gradient(180deg, #f8faff 0%, #f4f6fb 48%, #eef2f7 100%);
+    radial-gradient(circle at 8% -4%, rgba(193, 169, 137, 0.16), transparent 32rem),
+    radial-gradient(circle at 96% 8%, rgba(167, 190, 170, 0.18), transparent 28rem),
+    linear-gradient(180deg, #faf8f3 0%, #f3f1ec 48%, #ebece7 100%);
   background-attachment: fixed;
-  color: #0f172a;
+  color: var(--theme-text);
 }
 
 :root {
   /* Light theme canvas: a soft neutral backdrop keeps white surfaces distinct. */
-  --theme-bg: #f4f6fb;
-  --theme-surface: #ffffff;
-  --theme-text: #0f172a;
-  --theme-muted: #475569;
-  --theme-border: #e2e8f0;
-  --theme-accent: #4f46e5;
-  --theme-accent-shadow: rgba(79, 70, 229, 0.2);
-  --theme-shadow: rgba(15, 23, 42, 0.06);
+  --theme-bg: #f3f1ec;
+  --theme-surface: #fffdf9;
+  --theme-text: #27302a;
+  --theme-muted: #66706a;
+  --theme-border: #dfe3db;
+  --theme-accent: #68705c;
+  --theme-accent-shadow: rgba(104, 112, 92, 0.2);
+  --theme-shadow: rgba(83, 67, 48, 0.08);
 }
 
 :root[data-theme="dark"] {
@@ -176,9 +176,9 @@ body,
   overflow-x: clip;
   background-color: transparent;
   background-image:
-    radial-gradient(circle at 8% -4%, rgba(99, 102, 241, 0.11), transparent 32rem),
-    radial-gradient(circle at 96% 8%, rgba(14, 165, 233, 0.08), transparent 28rem),
-    linear-gradient(180deg, rgba(248, 250, 255, 0.86) 0%, rgba(244, 246, 251, 0.92) 48%, rgba(238, 242, 247, 0.98) 100%);
+    radial-gradient(circle at 8% -4%, rgba(193, 169, 137, 0.14), transparent 32rem),
+    radial-gradient(circle at 96% 8%, rgba(167, 190, 170, 0.16), transparent 28rem),
+    linear-gradient(180deg, rgba(250, 248, 243, 0.86) 0%, rgba(243, 241, 236, 0.92) 48%, rgba(235, 236, 231, 0.98) 100%);
   background-attachment: fixed;
 }
 

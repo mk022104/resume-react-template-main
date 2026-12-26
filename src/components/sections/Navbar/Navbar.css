@@ -8,13 +8,13 @@
   border-radius: 1rem;
   background: color-mix(in srgb, var(--theme-surface) 92%, transparent);
   padding: 0.65rem;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 26px rgba(83, 67, 48, 0.1);
   -webkit-tap-highlight-color: transparent;
   backdrop-filter: blur(18px);
 }
 
 .primary-nav--scrolled {
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 14px 32px rgba(83, 67, 48, 0.15);
 }
 
 .primary-nav-mobile-header {
@@ -31,7 +31,7 @@
   gap: 0.5rem;
   min-width: 0;
   border-radius: 0.65rem;
-  background: #312e81;
+  background: linear-gradient(135deg, #68705c, #8a765d);
   padding: 0.65rem 0.85rem;
   color: #fff;
   font-size: 0.82rem;
@@ -81,9 +81,9 @@
 }
 
 .primary-nav-toggle:hover {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #312e81;
+  border-color: #b9a88f;
+  background: #f2eee5;
+  color: #59614f;
 }
 
 .primary-nav-toggle-icon {
@@ -166,8 +166,8 @@
 }
 
 .primary-nav-link:hover {
-  background: #eef2ff;
-  color: #312e81;
+  background: #f2eee5;
+  color: #59614f;
 }
 
 .primary-nav-link:hover .primary-nav-link-icon {
@@ -176,7 +176,7 @@
 
 .primary-nav-link--active,
 .primary-nav-link--active:hover {
-  background: linear-gradient(135deg, var(--theme-accent), #3730a3);
+  background: linear-gradient(135deg, #68705c, #8a765d);
   color: #fff;
   box-shadow: 0 0.35rem 0.8rem var(--theme-accent-shadow);
 }
@@ -189,16 +189,19 @@
 
 .primary-nav-toggle:focus-visible,
 .primary-nav-link:focus-visible {
-  outline: 3px solid #818cf8;
+  outline: 3px solid rgba(166, 133, 99, 0.5);
   outline-offset: 3px;
 }
 
 .main-content {
   scroll-margin-top: 6rem;
+  border-color: var(--theme-border) !important;
+  background: var(--theme-surface) !important;
+  box-shadow: 0 18px 44px var(--theme-shadow) !important;
 }
 
 .main-content:focus-visible {
-  outline: 3px solid #818cf8;
+  outline: 3px solid rgba(166, 133, 99, 0.5);
   outline-offset: 3px;
 }
 
@@ -301,7 +304,7 @@
 }
 
 :root[data-theme='dark'] .primary-nav-label-shell {
-  background: #4338ca;
+  background: linear-gradient(135deg, #53604d, #765f4d);
 }
 
 :root[data-theme='dark'] .primary-nav-toggle {
@@ -312,7 +315,7 @@
 
 :root[data-theme='dark'] .primary-nav-toggle:hover,
 :root[data-theme='dark'] .primary-nav-link:hover {
-  background: #312e81;
+  background: #3b463c;
   color: #fff;
 }
 
@@ -327,7 +330,7 @@
 
 :root[data-theme='dark'] .primary-nav-link--active,
 :root[data-theme='dark'] .primary-nav-link--active:hover {
-  background: linear-gradient(135deg, #6366f1, #4338ca);
+  background: linear-gradient(135deg, #7e8d6c, #8a765d);
   color: #fff;
 }
 
