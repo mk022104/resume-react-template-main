@@ -20,7 +20,7 @@ const Sidebar = () => {
     instagram: <FaInstagram />,
   };
   return (
-    <aside className="sidebar-card lg:sticky lg:top-6 lg:-mt-36">
+    <aside className="sidebar-card lg:sticky lg:top-6 lg:-mt-36" aria-label="Profile summary">
       <div className="sidebar-card-header" aria-hidden="true" />
       <div className="sidebar-profile">
         <div className="sidebar-avatar">
@@ -31,6 +31,10 @@ const Sidebar = () => {
           {profile.role}
           <span className="sidebar-role-divider">at</span>
           <a href={profile.companyUrl} target="_blank" rel="noreferrer">{profile.company}</a>
+        </p>
+        <p className="sidebar-location">
+          <span aria-hidden="true">⌖</span>
+          {profile.location}
         </p>
         <a
           href={profile.resumeUrl}
