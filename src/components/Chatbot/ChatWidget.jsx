@@ -88,16 +88,20 @@ export default function ChatWidget() {
             fill="white"
           />
         </svg>
-        Chat
+        <span className="chat-fab-label">Chat assistant</span>
       </button>
 
       {open && (
         <div className="chat-panel" role="dialog" aria-label="Portfolio chatbot">
           <div className="chat-header">
-            <div>
+            <div className="chat-header-copy">
+              <span className="chat-header-kicker">Portfolio guide</span>
               <div className="chat-title">Chat assistant</div>
               <div className="chat-subtitle">Madhukar + general (ChatGPT-style)</div>
             </div>
+            <span className="chat-online-status">
+              <span aria-hidden="true" /> Online
+            </span>
             <button
               type="button"
               className="chat-close"
@@ -141,7 +145,8 @@ export default function ChatWidget() {
               disabled={loading}
             />
             <button type="submit" className="chat-send" disabled={loading}>
-              Send
+              <span>Send</span>
+              <span className="chat-send-icon" aria-hidden="true">↗</span>
             </button>
           </form>
         </div>
