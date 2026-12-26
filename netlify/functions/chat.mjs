@@ -1,6 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-import { PORTFOLIO_SYSTEM_PROMPT } from './_shared/portfolioContext.mjs';
-
 const getCorsHeaders = (request) => {
   const origin = request.headers.get('origin');
   const allowedOrigins = new Set([
@@ -26,18 +23,6 @@ const fetchWithTimeout = async (resource, init = {}, timeoutMs = 8000) => {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(resource, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
-const promiseWithTimeout = async (promise, timeoutMs = 8000) => {
-  let timeoutId;
-  const timeout = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error('Request timed out.')), timeoutMs);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
   } finally {
     clearTimeout(timeoutId);
   }
@@ -99,25 +84,10 @@ const chatHandler = async (req) => {
       if (serpApiReply) return Response.json({ reply: serpApiReply }, withCors(req));
     }
 
-    // Netlify AI Gateway injects GEMINI_API_KEY + GOOGLE_GEMINI_BASE_URL — do not set your own keys.
-    const ai = new GoogleGenAI({});
-
-    const response = await promiseWithTimeout(
-      ai.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
-        contents: message,
-        config: {
-          systemInstruction: PORTFOLIO_SYSTEM_PROMPT,
-          tools: [{ googleSearch: {} }],
-        },
-      }),
+    return Response.json(
+      { error: 'Chat is not configured. Add SERPAPI_GEMINI_API_KEY to the server environment.' },
+      withCors(req, { status: 503 })
     );
-
-    const reply =
-      response.text ||
-      'I could not generate a reply. Please try again.';
-
-    return Response.json({ reply }, withCors(req));
   } catch (err) {
     console.error('chat function error:', err);
     try {
@@ -128,8 +98,7 @@ const chatHandler = async (req) => {
     }
     return Response.json(
       {
-        error:
-          'Chat service unavailable. Enable AI on your Netlify site and deploy once, or ask again later.',
+        error: 'Google Search chat is temporarily unavailable. Check SERPAPI_GEMINI_API_KEY and SerpApi credits.',
       },
       withCors(req, { status: 502 })
     );

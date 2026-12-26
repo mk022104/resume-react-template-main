@@ -37,9 +37,6 @@ export const GROUP_TEXT_FRAGMENTS = [
 ];
 
 export const ENV = {
-  get GEMINI_API_KEY() {
-    return process.env.REACT_APP_GEMINI_API_KEY;
-  },
   get PORTFOLIO_DATA_URL() {
     return process.env.REACT_APP_PORTFOLIO_DATA_URL;
   },

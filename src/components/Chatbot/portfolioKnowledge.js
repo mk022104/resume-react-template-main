@@ -739,7 +739,7 @@ export async function getAssistantReply(question) {
 
   return (
     'I could not reach Google Search right now.\n\n' +
-    'Please configure SERPAPI_GEMINI_API_KEY or GEMINI_API_KEY on the server and try again.\n\n' +
+    'Please configure SERPAPI_GEMINI_API_KEY on the server and try again.\n\n' +
     'I can still answer Madhukar resume questions (skills, jobs, education, contact).'
   );
 }

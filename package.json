@@ -48,8 +48,9 @@
     "@mui/utils": "~5.1.0"
   },
   "scripts": {
-    "start": "NODE_OPTIONS=--no-deprecation npx netlify dev",
-    "start:app": "NODE_OPTIONS=--no-deprecation craco start",
+    "start": "npm run start:app",
+    "start:app": "env -u AI_AGENT -u NO_COLOR -u FORCE_COLOR NODE_OPTIONS=--no-deprecation craco start",
+    "start:netlify": "env -u AI_AGENT -u NO_COLOR -u FORCE_COLOR NODE_OPTIONS=--no-deprecation npx netlify dev",
     "build": "craco build",
     "test": "craco test",
     "test:coverage": "craco test --coverage --watchAll=false",
