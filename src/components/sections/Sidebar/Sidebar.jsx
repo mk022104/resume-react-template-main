@@ -20,7 +20,7 @@ const Sidebar = () => {
     instagram: <FaInstagram />,
   };
   return (
-    <aside className="sidebar-card lg:sticky lg:top-6 lg:-mt-36" aria-label="Profile summary">
+    <aside className="sidebar-card sidebar-card--anchored" aria-label="Profile summary">
       <div className="sidebar-card-header" aria-hidden="true" />
       <div className="sidebar-profile">
         <div className="sidebar-avatar">
