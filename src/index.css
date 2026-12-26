@@ -24,6 +24,9 @@ body {
   --theme-text: #0f172a;
   --theme-muted: #475569;
   --theme-border: #e2e8f0;
+  --theme-accent: #4f46e5;
+  --theme-accent-shadow: rgba(79, 70, 229, 0.2);
+  --theme-shadow: rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme="dark"] {
@@ -32,6 +35,9 @@ body {
   --theme-text: #f8fafc;
   --theme-muted: #cbd5e1;
   --theme-border: #334155;
+  --theme-accent: #818cf8;
+  --theme-accent-shadow: rgba(129, 140, 248, 0.25);
+  --theme-shadow: rgba(2, 6, 23, 0.24);
 }
 
 body,

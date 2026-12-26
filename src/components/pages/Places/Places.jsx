@@ -7,42 +7,42 @@ const METERS_PER_MILE = 1609.344;
 const RADIUS_OPTIONS_MILES = [1, 10, 15, 20, 30, 40, 50, 60, 100];
 
 const CATEGORIES = [
-  { id: 'all', label: 'All places' },
-  { id: 'gas-stations', label: 'Gas Stations', terms: [] },
-  { id: 'groceries', label: 'Groceries', terms: [] },
-  { id: 'movies', label: 'Movie Theaters', terms: [] },
+  { id: 'all', label: 'All places', icon: '✦' },
+  { id: 'gas-stations', label: 'Gas Stations', icon: '⛽', terms: [] },
+  { id: 'groceries', label: 'Groceries', icon: '▦', terms: [] },
+  { id: 'movies', label: 'Movie Theaters', icon: '▶', terms: [] },
   {
     id: 'attractions',
-    label: 'Attractions',
+    label: 'Attractions', icon: '⌖',
     terms: ['attraction', 'tourist', 'sight', 'architecture', 'cultural'],
   },
   {
     id: 'theaters',
-    label: 'Theaters',
+    label: 'Theaters', icon: '▣',
     terms: ['theatre', 'theater', 'cinema'],
   },
-  { id: 'parks', label: 'Parks', terms: ['park'] },
-  { id: 'museums', label: 'Museums', terms: ['museum'] },
+  { id: 'parks', label: 'Parks', icon: '⌁', terms: ['park'] },
+  { id: 'museums', label: 'Museums', icon: '▤', terms: ['museum'] },
   {
     id: 'monuments',
-    label: 'Monuments',
+    label: 'Monuments', icon: '◆',
     terms: ['monument', 'memorial', 'historic'],
   },
   {
     id: 'hindu-temples',
-    label: 'Hindu Temples',
+    label: 'Hindu Temples', icon: 'ॐ',
     terms: ['hindu_temples'],
   },
-  { id: 'churches', label: 'Churches', terms: ['churches'] },
-  { id: 'beaches', label: 'Beaches', terms: ['beach'] },
+  { id: 'churches', label: 'Churches', icon: '✚', terms: ['churches'] },
+  { id: 'beaches', label: 'Beaches', icon: '≈', terms: ['beach'] },
   {
     id: 'nature',
-    label: 'Nature',
+    label: 'Nature', icon: '❋',
     terms: ['natural', 'nature', 'park', 'forest', 'waterfall', 'mountain', 'lake'],
   },
   {
     id: 'viewpoints',
-    label: 'Viewpoints',
+    label: 'Viewpoints', icon: '◉',
     terms: ['view_point', 'viewpoint', 'observation_point'],
   },
 ];
@@ -900,31 +900,51 @@ const Places = () => {
             </span>
           </div>
 
-          <div
-            className="places-categories"
-            role="group"
-            aria-label="Filter places by category"
-          >
-            {CATEGORIES.map((item) => (
-              <button
-                className={`places-category ${
-                  category === item.id ? 'places-category--active' : ''
-                }`}
-                type="button"
-                key={item.id}
-                aria-pressed={category === item.id}
-                onClick={() => handleCategoryChange(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="places-filter-panel">
+            <div className="places-filter-heading">
+              <div>
+                <span className="places-filter-kicker">DISCOVER BY TYPE</span>
+                <p>What would you like to explore?</p>
+              </div>
+              <span className="places-filter-hint">Choose one category</span>
+            </div>
+            <div
+              className="places-categories"
+              role="group"
+              aria-label="Filter places by category"
+            >
+              {CATEGORIES.map((item) => (
+                <button
+                  className={`places-category ${
+                    category === item.id ? 'places-category--active' : ''
+                  }`}
+                  type="button"
+                  key={item.id}
+                  aria-pressed={category === item.id}
+                  onClick={() => handleCategoryChange(item.id)}
+                >
+                  <span className="places-category-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="places-category-label">{item.label}</span>
+                  {category === item.id ? <span className="places-category-check" aria-hidden="true">✓</span> : null}
+                </button>
+              ))}
+            </div>
           </div>
 
           {category === 'groceries' ? (
-            <div className="places-categories places-subcategories" role="group" aria-label="Filter grocery stores by subcategory">
+            <div className="places-subcategory-panel" role="group" aria-label="Filter grocery stores by subcategory">
+              <div className="places-subcategory-heading">
+                <span className="places-subcategory-icon" aria-hidden="true">⌁</span>
+                <div>
+                  <span className="places-filter-kicker">GROCERY FOCUS</span>
+                  <p>Refine your grocery search</p>
+                </div>
+              </div>
+              <div className="places-categories places-subcategories">
               {GROCERY_SUBCATEGORIES.map((item) => (
-                <button className={`places-category ${grocerySubcategory === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={grocerySubcategory === item} onClick={() => handleGrocerySubcategoryChange(item)}>{item}</button>
+                <button className={`places-category ${grocerySubcategory === item ? 'places-category--active' : ''}`} type="button" key={item} aria-pressed={grocerySubcategory === item} onClick={() => handleGrocerySubcategoryChange(item)}><span className="places-category-label">{item}</span>{grocerySubcategory === item ? <span className="places-category-check" aria-hidden="true">✓</span> : null}</button>
               ))}
+              </div>
             </div>
           ) : null}
 
