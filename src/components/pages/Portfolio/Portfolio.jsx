@@ -13,6 +13,12 @@ function Portfolio() {
   const [activeFilter, setActiveFilter] = useState('All');
   const featuredProjects = portfolio.projects;
   const filters = portfolio.filters;
+  const filterCounts = filters.reduce((counts, filter) => {
+    counts[filter] = filter === 'All'
+      ? featuredProjects.length
+      : featuredProjects.filter((project) => project.categories.includes(filter)).length;
+    return counts;
+  }, {});
   const visibleProjects =
     activeFilter === 'All'
       ? featuredProjects
@@ -34,20 +40,37 @@ function Portfolio() {
             {portfolio.summary}
           </p>
         </div>
-        <div className="portfolio-filters" role="group" aria-label="Filter projects">
-          {filters.map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              className={`portfolio-filter-button ${
-                activeFilter === filter ? 'portfolio-filter-button--active' : ''
-              }`}
-              aria-pressed={activeFilter === filter}
-              onClick={() => setActiveFilter(filter)}
-            >
-              {filter}
-            </button>
-          ))}
+        <div className="portfolio-filter-panel">
+          <div className="portfolio-filter-heading">
+            <div>
+              <p className="portfolio-filter-label">Browse by category</p>
+              <p className="portfolio-filter-count" aria-live="polite">
+                {visibleProjects.length} {visibleProjects.length === 1 ? 'project' : 'projects'} available
+              </p>
+            </div>
+            <span className="portfolio-filter-selection">
+              <span className="portfolio-filter-selection-dot" aria-hidden="true" />
+              {activeFilter}
+            </span>
+          </div>
+          <div className="portfolio-filters" role="group" aria-label="Filter projects by category">
+            {filters.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={`portfolio-filter-button ${
+                  activeFilter === filter ? 'portfolio-filter-button--active' : ''
+                }`}
+                aria-pressed={activeFilter === filter}
+                onClick={() => setActiveFilter(filter)}
+              >
+                <span>{filter}</span>
+                <span className="portfolio-filter-count-badge" aria-hidden="true">
+                  {filterCounts[filter]}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
         <p className="sr-only" aria-live="polite">
           Showing {visibleProjects.length}{' '}

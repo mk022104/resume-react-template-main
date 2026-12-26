@@ -11,6 +11,12 @@ const Service = () => {
   const filters = services.filters;
   const iconMap = { code: <FaCode />, html: <FaHtml5 />, react: <FaReact />, bootstrap: <FaBootstrap />, tailwind: <SiTailwindcss /> };
   const serviceData = services.items.map((service) => ({ ...service, icon: iconMap[service.icon] }));
+  const filterCounts = filters.reduce((counts, filter) => {
+    counts[filter] = filter === "All"
+      ? serviceData.length
+      : serviceData.filter((service) => service.categories.includes(filter)).length;
+    return counts;
+  }, {});
   const visibleServices =
     activeFilter === "All"
       ? serviceData
@@ -31,20 +37,37 @@ const Service = () => {
           {services.summary}
         </p>
       </header>
-      <div className="service-filters" role="group" aria-label="Filter services">
-        {filters.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            className={`service-filter-button ${
-              activeFilter === filter ? "service-filter-button--active" : ""
-            }`}
-            aria-pressed={activeFilter === filter}
-            onClick={() => setActiveFilter(filter)}
-          >
-            {filter}
-          </button>
-        ))}
+      <div className="service-filter-panel">
+        <div className="service-filter-heading">
+          <div>
+            <p className="service-filter-label">Explore services</p>
+            <p className="service-filter-count" aria-live="polite">
+              {visibleServices.length} {visibleServices.length === 1 ? "service" : "services"} available
+            </p>
+          </div>
+          <span className="service-filter-selection">
+            <span className="service-filter-selection-dot" aria-hidden="true" />
+            {activeFilter}
+          </span>
+        </div>
+        <div className="service-filters" role="group" aria-label="Filter services by category">
+          {filters.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              className={`service-filter-button ${
+                activeFilter === filter ? "service-filter-button--active" : ""
+              }`}
+              aria-pressed={activeFilter === filter}
+              onClick={() => setActiveFilter(filter)}
+            >
+              <span>{filter}</span>
+              <span className="service-filter-count-badge" aria-hidden="true">
+                {filterCounts[filter]}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       <p className="sr-only" aria-live="polite">
         Showing {visibleServices.length}{" "}
