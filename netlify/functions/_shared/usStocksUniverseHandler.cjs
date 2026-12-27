@@ -1,11 +1,5 @@
-const ASSETS_URL = 'https://api.alpaca.markets/v2/assets';
-const SNAPSHOTS_URL = 'https://data.alpaca.markets/v2/stocks/snapshots';
-const EXCHANGES = new Set(['ALL', 'AMEX', 'ARCA', 'BATS', 'NASDAQ', 'NYSE', 'NYSEARCA', 'OTC', 'TXSE']);
-const MAX_PAGE_SIZE = 100;
-const CACHE_TTL = 10 * 60 * 1000;
-
-let assetCache = null;
-let assetCacheTime = 0;
+const SERPAPI_URL = 'https://serpapi.com/search.json';
+const TRENDS = ['most-active', 'gainers', 'losers'];
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -13,134 +7,74 @@ const numberOrNull = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 
-const getAssets = async (apiKey, secretKey, exchange) => {
-  if (!exchange && assetCache && Date.now() - assetCacheTime < CACHE_TTL) return assetCache;
-  const url = new URL(ASSETS_URL);
-  url.searchParams.set('status', 'active');
-  url.searchParams.set('asset_class', 'us_equity');
-  if (exchange) url.searchParams.set('exchange', exchange);
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'APCA-API-KEY-ID': apiKey,
-      'APCA-API-SECRET-KEY': secretKey,
-    },
-  });
+const callMarketTrend = async (trend, apiKey) => {
+  const url = new URL(SERPAPI_URL);
+  url.searchParams.set('engine', 'google_finance_markets');
+  url.searchParams.set('trend', trend);
+  url.searchParams.set('hl', 'en');
+  url.searchParams.set('gl', 'us');
+  url.searchParams.set('api_key', apiKey);
+  const response = await fetch(url);
   const data = await response.json().catch(() => null);
-  if (!response.ok || !Array.isArray(data)) {
-    throw Object.assign(new Error('Alpaca US stock directory could not be loaded.'), { status: response.status || 502 });
-  }
-  if (!exchange) {
-    assetCache = data;
-    assetCacheTime = Date.now();
-  }
+  if (!response.ok || data?.error) throw new Error(data?.error || `SerpApi returned an error (${response.status}).`);
   return data;
 };
 
-const getSnapshots = async (symbols, apiKey, secretKey) => {
-  if (!symbols.length) return {};
-  const url = new URL(SNAPSHOTS_URL);
-  url.searchParams.set('symbols', symbols.join(','));
-  url.searchParams.set('feed', process.env.ALPACA_DATA_FEED || 'iex');
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'APCA-API-KEY-ID': apiKey,
-      'APCA-API-SECRET-KEY': secretKey,
-    },
+const flattenResults = (data, trend) => {
+  const source = [
+    ...(Array.isArray(data?.stocks) ? data.stocks : []),
+    ...Object.values(data?.markets || {}).flat(),
+    ...(Array.isArray(data?.market_trends) ? data.market_trends : []),
+  ];
+  return source.filter((item) => item && (item.stock || item.symbol || item.name)).map((item) => {
+    const rawSymbol = String(item.stock || item.symbol || '').trim();
+    const [symbol, exchange = 'US'] = rawSymbol.includes(':') ? rawSymbol.split(':') : [rawSymbol, 'US'];
+    const movement = item.price_movement || {};
+    return {
+      symbol,
+      name: item.name || item.title || symbol,
+      exchange,
+      price: numberOrNull(item.price ?? item.extracted_price),
+      change: numberOrNull(movement.value),
+      changePercent: numberOrNull(movement.percentage),
+      volume: numberOrNull(item.volume),
+      trend,
+      access: 'Market quote',
+      updatedAt: data?.search_metadata?.processed_at || null,
+    };
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data || typeof data !== 'object') {
-    throw Object.assign(new Error('Alpaca US stock market snapshots could not be loaded.'), { status: response.status || 502 });
-  }
-  return data;
-};
-
-const toReportRow = (asset, snapshot) => {
-  const daily = snapshot?.dailyBar || {};
-  const previous = snapshot?.prevDailyBar || {};
-  const price = numberOrNull(snapshot?.latestTrade?.p ?? daily.c);
-  const previousClose = numberOrNull(previous.c);
-  const change = price !== null && previousClose !== null ? price - previousClose : null;
-  const changePercent = change !== null && previousClose ? (change / previousClose) * 100 : null;
-  return {
-    symbol: asset.symbol,
-    name: asset.name,
-    exchange: asset.exchange,
-    status: asset.status,
-    tradable: Boolean(asset.tradable),
-    marginable: Boolean(asset.marginable),
-    shortable: Boolean(asset.shortable),
-    easyToBorrow: Boolean(asset.easy_to_borrow),
-    fractionable: Boolean(asset.fractionable),
-    price,
-    previousClose,
-    change,
-    changePercent,
-    volume: numberOrNull(snapshot?.dailyBar?.v),
-    updatedAt: snapshot?.latestTrade?.t || snapshot?.dailyBar?.t || null,
-  };
 };
 
 const handleUsStocksUniverseRequest = async ({ query = {} }) => {
-  const apiKey = process.env.ALPACA_API_KEY;
-  const secretKey = process.env.ALPACA_SECRET_KEY;
-  if (!apiKey || !secretKey) {
-    return jsonError(503, 'All US stocks requires ALPACA_API_KEY and ALPACA_SECRET_KEY in the server environment.');
-  }
-
-  const search = String(query.search || '').trim().toLowerCase();
-  const exchangeValue = String(query.exchange || 'ALL').toUpperCase();
-  const exchange = exchangeValue === 'ALL' ? '' : exchangeValue;
-  if (!EXCHANGES.has(exchangeValue)) return jsonError(400, 'Unsupported stock exchange filter.');
+  const apiKey = process.env.SERPAPI_FINANCE_API_KEY;
+  if (!apiKey) return jsonError(503, 'All US stocks requires SERPAPI_FINANCE_API_KEY in the server environment.');
+  const priceFilter = String(query.priceFilter || 'all');
+  if (!['all', 'falling', 'low-to-high', 'high-to-low'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
-  const limit = Math.min(MAX_PAGE_SIZE, Math.max(10, Number.parseInt(query.limit, 10) || 50));
-  const sort = ['symbol', 'name', 'price', 'changePercent', 'volume'].includes(query.sort) ? query.sort : 'symbol';
-  const direction = query.direction === 'desc' ? -1 : 1;
+  const limit = Math.min(100, Math.max(10, Number.parseInt(query.limit, 10) || 50));
 
   try {
-    const assets = await getAssets(apiKey, secretKey, exchange);
-    const filtered = assets.filter((asset) => {
-      if (!search) return true;
-      return `${asset.symbol} ${asset.name}`.toLowerCase().includes(search);
-    });
-    const needsSnapshots = ['price', 'changePercent', 'volume'].includes(sort);
-    let rows = filtered;
-    let snapshots = {};
-    if (needsSnapshots) {
-      snapshots = await getSnapshots(filtered.slice(0, 1000).map((asset) => asset.symbol), apiKey, secretKey);
-      rows = filtered.map((asset) => toReportRow(asset, snapshots[asset.symbol]));
-    }
+    const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));
+    const unique = new Map();
+    responses.forEach((data, index) => flattenResults(data, TRENDS[index]).forEach((item) => {
+      const key = `${item.symbol}:${item.exchange}`;
+      if (!unique.has(key)) unique.set(key, item);
+    }));
+    const rows = [...unique.values()].filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
+    const direction = priceFilter === 'low-to-high' ? 1 : -1;
     rows.sort((left, right) => {
-      const leftValue = sort === 'name' ? left.name : sort === 'symbol' ? left.symbol : left[sort];
-      const rightValue = sort === 'name' ? right.name : sort === 'symbol' ? right.symbol : right[sort];
-      if (typeof leftValue === 'string' || typeof rightValue === 'string') return String(leftValue || '').localeCompare(String(rightValue || '')) * direction;
-      return ((rightValue ?? -Infinity) - (leftValue ?? -Infinity)) * direction;
+      if (priceFilter === 'all' || priceFilter === 'falling') return String(left.symbol).localeCompare(String(right.symbol));
+      return ((left.price ?? Infinity) - (right.price ?? Infinity)) * direction;
     });
     const total = rows.length;
     const start = (page - 1) * limit;
-    const pageAssets = rows.slice(start, start + limit);
-    const pageRows = needsSnapshots
-      ? pageAssets
-      : pageAssets.map((asset) => toReportRow(asset, {}));
-    return {
-      status: 200,
-      body: {
-        stocks: pageRows,
-        total,
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
-        exchange: exchangeValue,
-        search,
-        sort,
-        direction: direction === -1 ? 'desc' : 'asc',
-        fetchedAt: new Date().toISOString(),
-        source: 'Alpaca assets and stock snapshots',
-      },
-    };
+    return { status: 200, body: {
+      stocks: rows.slice(start, start + limit), total, page, limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)), priceFilter, fetchedAt: new Date().toISOString(),
+      source: 'SerpApi Google Finance market trends', limitedCoverage: true,
+    } };
   } catch (error) {
-    return jsonError(error.status || 502, error.message || 'All US stocks could not be loaded.');
+    return jsonError(502, error.message || 'All US stocks could not be loaded.');
   }
 };
 

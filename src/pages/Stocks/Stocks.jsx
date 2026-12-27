@@ -413,10 +413,7 @@ const RecommendedStockDashboard = ({ stock }) => {
 };
 
 const AllUsStocksReport = () => {
-  const [search, setSearch] = useState('');
-  const [exchange, setExchange] = useState('ALL');
-  const [sort, setSort] = useState('symbol');
-  const [direction, setDirection] = useState('asc');
+  const [priceFilter, setPriceFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [report, setReport] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -426,7 +423,7 @@ const AllUsStocksReport = () => {
     const controller = new AbortController();
     setStatus('loading');
     setError('');
-    getUsStocks({ search, exchange, page, sort, direction, signal: controller.signal })
+    getUsStocks({ priceFilter, page, signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) { setReport(data); setStatus('success'); }
       })
@@ -436,35 +433,23 @@ const AllUsStocksReport = () => {
         }
       });
     return () => controller.abort();
-  }, [search, exchange, page, sort, direction]);
-
-  const updateSort = (value) => {
-    if (value === sort) setDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
-    else { setSort(value); setDirection('asc'); }
-    setPage(1);
-  };
+  }, [priceFilter, page]);
   const changeClass = (value) => (value > 0 ? 'stock-value--positive' : value < 0 ? 'stock-value--negative' : '');
 
   return (
     <section className="stock-result all-us-stocks-report" aria-labelledby="all-us-stocks-title">
       <div className="stock-result-heading">
         <div>
-          <p className="stocks-eyebrow">US equity directory</p>
+          <p className="stocks-eyebrow">US market filter</p>
           <h2 id="all-us-stocks-title">All US stocks</h2>
-          <p className="stock-updated">Active US equities with trading permissions and latest available market snapshot.</p>
+          <p className="stock-updated">US market quotes returned by the same SerpApi provider used by Stock overview.</p>
         </div>
         {report && <strong className="stock-universe-count">{formatNumber(report.total, 0)} stocks</strong>}
       </div>
       <div className="stock-universe-controls">
-        <label htmlFor="all-stocks-search">Search symbol or company</label>
-        <input id="all-stocks-search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search AAPL or Apple" value={search} />
-        <label htmlFor="all-stocks-exchange">Exchange</label>
-        <select id="all-stocks-exchange" onChange={(event) => { setExchange(event.target.value); setPage(1); }} value={exchange}>
-          <option value="ALL">All exchanges</option><option value="NASDAQ">NASDAQ</option><option value="NYSE">NYSE</option><option value="AMEX">AMEX</option><option value="ARCA">ARCA</option><option value="BATS">BATS</option><option value="NYSEARCA">NYSE Arca</option><option value="OTC">OTC</option><option value="TXSE">TXSE</option>
-        </select>
-        <label htmlFor="all-stocks-sort">Sort by</label>
-        <select id="all-stocks-sort" onChange={(event) => updateSort(event.target.value)} value={sort}>
-          <option value="symbol">Symbol</option><option value="name">Company name</option><option value="price">Price</option><option value="changePercent">Daily change</option><option value="volume">Volume</option>
+        <label htmlFor="all-stocks-price-filter">Price filter</label>
+        <select id="all-stocks-price-filter" onChange={(event) => { setPriceFilter(event.target.value); setPage(1); }} value={priceFilter}>
+          <option value="all">All available stocks</option><option value="falling">Falling stocks</option><option value="low-to-high">Price: low to high</option><option value="high-to-low">Price: high to low</option>
         </select>
       </div>
       {status === 'loading' && <p className="stocks-message" role="status">Loading the US stock directory…</p>}
@@ -474,15 +459,15 @@ const AllUsStocksReport = () => {
           <div className="stock-universe-table-wrap">
             <table className="stock-universe-table">
               <caption className="sr-only">Detailed report of US stocks</caption>
-              <thead><tr><th scope="col">Symbol</th><th scope="col">Company</th><th scope="col">Exchange</th><th scope="col">Price</th><th scope="col">Daily change</th><th scope="col">Volume</th><th scope="col">Trading access</th></tr></thead>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">Company</th><th scope="col">Exchange</th><th scope="col">Price</th><th scope="col">Daily change</th><th scope="col">Volume</th><th scope="col">Market category</th></tr></thead>
               <tbody>{report.stocks.map((item) => (
                 <tr key={`${item.exchange}-${item.symbol}`}>
-                  <th scope="row">{item.symbol}</th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.tradable ? 'Tradable' : 'Data only'}{item.fractionable ? ' · Fractionable' : ''}{item.shortable ? ' · Shortable' : ''}</span></td>
+                  <th scope="row">{item.symbol}</th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.access || 'Market quote'} · {item.trend || 'market'}</span></td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
-          {!report.stocks.length && <p className="stocks-message">No stocks match this search.</p>}
+          {!report.stocks.length && <p className="stocks-message">No stocks match this price filter.</p>}
           <div className="stock-pagination"><span>Page {report.page} of {report.totalPages}</span><button disabled={report.page <= 1} onClick={() => setPage((value) => value - 1)} type="button">Previous</button><button disabled={report.page >= report.totalPages} onClick={() => setPage((value) => value + 1)} type="button">Next</button></div>
           <p className="stock-updated">Source: {report.source}. Market prices are delayed or feed-dependent. This report is informational, not investment advice.</p>
         </>
