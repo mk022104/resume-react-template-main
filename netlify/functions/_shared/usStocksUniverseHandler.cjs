@@ -16,6 +16,17 @@ const numberOrNull = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 
+const normalizeMovement = (movement = {}) => {
+  const rawPercent = numberOrNull(movement.percentage);
+  const rawValue = numberOrNull(movement.value);
+  const direction = String(movement.movement || '').toLowerCase();
+  const sign = direction.includes('down') || direction.includes('fall') || direction.includes('loss') ? -1 : 1;
+  return {
+    change: rawValue === null ? null : (rawValue < 0 ? rawValue : rawValue * sign),
+    changePercent: rawPercent === null ? null : (rawPercent < 0 ? rawPercent : rawPercent * sign),
+  };
+};
+
 const callMarketTrend = async (trend, apiKey) => {
   const url = new URL(SERPAPI_URL);
   url.searchParams.set('engine', 'google_finance_markets');
@@ -41,13 +52,14 @@ const callTickerQuote = async ([symbol, name, exchange], apiKey) => {
   if (!response.ok || data?.error) return null;
   const summary = data?.summary || {};
   const movement = summary.price_movement || {};
+  const normalizedMovement = normalizeMovement(movement);
   return {
     symbol,
     name: summary.title || name,
     exchange,
     price: numberOrNull(summary.extracted_price ?? summary.price),
-    change: numberOrNull(movement.value),
-    changePercent: numberOrNull(movement.percentage),
+    change: normalizedMovement.change,
+    changePercent: normalizedMovement.changePercent,
     volume: numberOrNull(summary.volume),
     trend: 'quote',
     access: 'Market quote',
@@ -73,13 +85,14 @@ const flattenResults = (data, trend) => {
     const rawSymbol = String(item.stock || item.symbol || '').trim();
     const [symbol, exchange = 'US'] = rawSymbol.includes(':') ? rawSymbol.split(':') : [rawSymbol, 'US'];
     const movement = item.price_movement || {};
+    const normalizedMovement = normalizeMovement(movement);
     return {
       symbol,
       name: item.name || item.title || symbol,
       exchange,
       price: numberOrNull(item.price ?? item.extracted_price),
-      change: numberOrNull(movement.value),
-      changePercent: numberOrNull(movement.percentage),
+      change: normalizedMovement.change,
+      changePercent: normalizedMovement.changePercent,
       volume: numberOrNull(item.volume),
       trend,
       access: 'Market quote',
