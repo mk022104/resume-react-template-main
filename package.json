@@ -48,7 +48,7 @@
     "@mui/utils": "~5.1.0"
   },
   "scripts": {
-    "start": "npm run start:app",
+    "start": "npm run start:netlify",
     "start:app": "env -u AI_AGENT -u NO_COLOR -u FORCE_COLOR NODE_OPTIONS=--no-deprecation craco start",
     "start:netlify": "env -u AI_AGENT -u NO_COLOR -u FORCE_COLOR NODE_OPTIONS=--no-deprecation npx netlify dev",
     "build": "craco build",
@@ -63,7 +63,7 @@
     "quality:score": "node scripts/code-quality-score.js",
     "prepare": "husky",
     "eject": "react-scripts eject",
-    "netlify:dev": "npm start"
+    "netlify:dev": "npm run start:netlify"
   },
   "jest": {
     "collectCoverageFrom": [

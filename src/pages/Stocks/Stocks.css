@@ -146,6 +146,21 @@
 }
 
 .stock-result { margin-top: 1.25rem; }
+.stock-category-tabs { margin-top: 1.25rem; }
+.stock-universe-count { color: var(--theme-text); font-size: 1rem; }
+.stock-universe-controls { display: grid; grid-template-columns: minmax(12rem, 1.6fr) repeat(3, minmax(9rem, 1fr)); gap: 0.65rem; align-items: end; margin-top: 1.25rem; }
+.stock-universe-controls label { color: var(--theme-muted); font-size: 0.68rem; font-weight: 700; }
+.stock-universe-controls input, .stock-universe-controls select { min-width: 0; min-height: 2.5rem; border: 1px solid var(--theme-border); border-radius: 0.65rem; background: var(--theme-bg); padding: 0.55rem 0.65rem; color: var(--theme-text); font: inherit; font-size: 0.75rem; }
+.stock-universe-table-wrap { overflow-x: auto; margin-top: 1.25rem; border: 1px solid var(--theme-border); border-radius: 0.75rem; }
+.stock-universe-table { width: 100%; min-width: 58rem; border-collapse: collapse; color: var(--theme-text); font-size: 0.72rem; }
+.stock-universe-table th, .stock-universe-table td { border-bottom: 1px solid var(--theme-border); padding: 0.7rem; text-align: left; white-space: nowrap; }
+.stock-universe-table thead th { background: var(--theme-bg); color: var(--theme-muted); font-size: 0.64rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.stock-universe-table tbody tr:last-child th, .stock-universe-table tbody tr:last-child td { border-bottom: 0; }
+.stock-universe-table tbody tr:hover { background: color-mix(in srgb, var(--theme-surface) 75%, #6366f1 8%); }
+.stock-access-badges { color: var(--theme-muted); font-size: 0.65rem; }
+.stock-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; color: var(--theme-muted); font-size: 0.72rem; }
+.stock-pagination button { border: 1px solid var(--theme-border); border-radius: 0.55rem; background: var(--theme-surface); padding: 0.45rem 0.65rem; color: var(--theme-text); cursor: pointer; font: inherit; }
+.stock-pagination button:disabled { cursor: not-allowed; opacity: 0.5; }
 .stock-result-heading > div:first-child { min-width: 0; }
 .stock-result-heading h2 { overflow-wrap: anywhere; }
 
@@ -294,6 +309,7 @@
   .stock-recommended-heading { flex-direction: column; }
   .stock-recommended-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-mover-grid { grid-template-columns: 1fr; }
+  .stock-universe-controls { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
