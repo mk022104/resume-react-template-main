@@ -158,6 +158,17 @@
 .stock-universe-table tbody tr:last-child th, .stock-universe-table tbody tr:last-child td { border-bottom: 0; }
 .stock-universe-table tbody tr:hover { background: color-mix(in srgb, var(--theme-surface) 75%, #6366f1 8%); }
 .stock-access-badges { color: var(--theme-muted); font-size: 0.65rem; }
+.stock-symbol-button { border: 0; background: transparent; padding: 0; color: #4338ca; cursor: pointer; font: inherit; font-weight: 800; }
+.stock-symbol-button:hover { text-decoration: underline; }
+.stock-history-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; background: rgba(15, 23, 42, 0.58); padding: 1rem; }
+.stock-history-modal { width: min(100%, 54rem); max-height: min(90vh, 42rem); overflow: auto; border: 1px solid var(--theme-border); border-radius: 1rem; background: var(--theme-surface); padding: clamp(1rem, 3vw, 1.5rem); box-shadow: 0 1.5rem 4rem rgba(15, 23, 42, 0.28); }
+.stock-history-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.stock-history-modal-heading h3 { margin: 0; color: var(--theme-text); font-size: 1.25rem; }
+.stock-history-close { border: 0; background: transparent; color: var(--theme-muted); cursor: pointer; font-size: 1.7rem; line-height: 1; }
+.stock-history-toolbar { display: flex; align-items: center; gap: 0.4rem; margin-top: 1rem; color: var(--theme-muted); font-size: 0.72rem; }
+.stock-history-toolbar span { margin-right: auto; color: var(--theme-text); font-weight: 700; }
+.stock-history-range { border: 1px solid var(--theme-border); border-radius: 0.45rem; background: var(--theme-bg); padding: 0.35rem 0.5rem; color: var(--theme-muted); cursor: pointer; font: inherit; font-size: 0.68rem; }
+.stock-history-range--active { border-color: #6366f1; background: #eef2ff; color: #3730a3; font-weight: 700; }
 .stock-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; color: var(--theme-muted); font-size: 0.72rem; }
 .stock-pagination button { border: 1px solid var(--theme-border); border-radius: 0.55rem; background: var(--theme-surface); padding: 0.45rem 0.65rem; color: var(--theme-text); cursor: pointer; font: inherit; }
 .stock-pagination button:disabled { cursor: not-allowed; opacity: 0.5; }

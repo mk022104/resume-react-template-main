@@ -415,6 +415,11 @@ const RecommendedStockDashboard = ({ stock }) => {
 const AllUsStocksReport = () => {
   const [priceFilter, setPriceFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [selectedStock, setSelectedStock] = useState(null);
+  const [historicalRange, setHistoricalRange] = useState('1Y');
+  const [historicalBars, setHistoricalBars] = useState([]);
+  const [historicalStatus, setHistoricalStatus] = useState('idle');
+  const [historicalError, setHistoricalError] = useState('');
   const [report, setReport] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -434,6 +439,28 @@ const AllUsStocksReport = () => {
       });
     return () => controller.abort();
   }, [priceFilter, page]);
+
+  useEffect(() => {
+    if (!selectedStock) return undefined;
+    const controller = new AbortController();
+    setHistoricalStatus('loading');
+    setHistoricalError('');
+    getStockBars(selectedStock.symbol, historicalRange, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setHistoricalBars(Array.isArray(data?.bars) ? data.bars : []);
+          setHistoricalStatus('success');
+        }
+      })
+      .catch((requestError) => {
+        if (requestError.name !== 'AbortError' && !controller.signal.aborted) {
+          setHistoricalBars([]);
+          setHistoricalError(requestError.message);
+          setHistoricalStatus('error');
+        }
+      });
+    return () => controller.abort();
+  }, [historicalRange, selectedStock]);
   const changeClass = (value) => (value > 0 ? 'stock-value--positive' : value < 0 ? 'stock-value--negative' : '');
 
   return (
@@ -462,7 +489,7 @@ const AllUsStocksReport = () => {
               <thead><tr><th scope="col">Symbol</th><th scope="col">Company</th><th scope="col">Exchange</th><th scope="col">Price</th><th scope="col">Daily change</th><th scope="col">Volume</th><th scope="col">Market category</th></tr></thead>
               <tbody>{report.stocks.map((item) => (
                 <tr key={`${item.exchange}-${item.symbol}`}>
-                  <th scope="row">{item.symbol}</th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.access || 'Market quote'} · {item.trend || 'market'}</span></td>
+                  <th scope="row"><button className="stock-symbol-button" onClick={() => { setSelectedStock(item); setHistoricalRange('1Y'); }} type="button">{item.symbol}</button></th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.access || 'Market quote'} · {item.trend || 'market'}</span></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -471,6 +498,23 @@ const AllUsStocksReport = () => {
           <div className="stock-pagination"><span>Page {report.page} of {report.totalPages}</span><button disabled={report.page <= 1} onClick={() => setPage((value) => value - 1)} type="button">Previous</button><button disabled={report.page >= report.totalPages} onClick={() => setPage((value) => value + 1)} type="button">Next</button></div>
           <p className="stock-updated">Source: {report.source}. Market prices are delayed or feed-dependent. This report is informational, not investment advice.</p>
         </>
+      )}
+      {selectedStock && (
+        <div className="stock-history-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setSelectedStock(null); }}>
+          <section aria-labelledby="stock-history-title" aria-modal="true" className="stock-history-modal" role="dialog">
+            <div className="stock-history-modal-heading">
+              <div><p className="stocks-eyebrow">Historical prices</p><h3 id="stock-history-title">{selectedStock.symbol} · {selectedStock.name}</h3></div>
+              <button aria-label="Close historical prices" className="stock-history-close" onClick={() => setSelectedStock(null)} type="button">×</button>
+            </div>
+            <div className="stock-history-toolbar">
+              <span>Daily closing prices</span>
+              {['1M', '3M', '1Y', '5Y', 'MAX'].map((range) => <button className={historicalRange === range ? 'stock-history-range stock-history-range--active' : 'stock-history-range'} key={range} onClick={() => setHistoricalRange(range)} type="button">{range}</button>)}
+            </div>
+            {historicalStatus === 'loading' && <p className="stocks-message" role="status">Loading historical prices…</p>}
+            {historicalStatus === 'error' && <p className="stocks-message stocks-message--error" role="alert">{historicalError}</p>}
+            {historicalStatus === 'success' && <StockChart bars={historicalBars} />}
+          </section>
+        </div>
       )}
     </section>
   );
