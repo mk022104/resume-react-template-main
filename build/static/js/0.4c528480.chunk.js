@@ -1,0 +1,2 @@
+(this.webpackJsonpportfolio=this.webpackJsonpportfolio||[]).push([[0],{196:function(t,n,o){"use strict";async function i(t){try{const n=await async function(t){const n=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:t})});if(!n.ok)return null;const o=await n.json();return(null===o||void 0===o?void 0:o.reply)||null}(t);if(n)return n}catch(n){}return null}o.r(n),o.d(n,"askChatGPTStyle",(function(){return i}))}}]);
+//# sourceMappingURL=0.4c528480.chunk.js.map

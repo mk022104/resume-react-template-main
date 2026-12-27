@@ -71,6 +71,12 @@ force = true
   force = true
 
 [[redirects]]
+  from = "/api/cover-images"
+  to = "/.netlify/functions/cover-images"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

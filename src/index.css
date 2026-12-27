@@ -12,18 +12,18 @@ body {
   background-image:
     radial-gradient(circle at 8% -4%, rgba(193, 169, 137, 0.16), transparent 32rem),
     radial-gradient(circle at 96% 8%, rgba(167, 190, 170, 0.18), transparent 28rem),
-    linear-gradient(180deg, #faf8f3 0%, #f3f1ec 48%, #ebece7 100%);
+    linear-gradient(180deg, #fcfaf6 0%, #f7f5f0 48%, #ebe8e1 100%);
   background-attachment: fixed;
   color: var(--theme-text);
 }
 
 :root {
-  /* Light theme canvas: a soft neutral backdrop keeps white surfaces distinct. */
-  --theme-bg: #f3f1ec;
+  /* Light theme canvas: a warm neutral backdrop with clean white surfaces. */
+  --theme-bg: #f7f5f0;
   --theme-surface: #fffdf9;
-  --theme-text: #27302a;
-  --theme-muted: #66706a;
-  --theme-border: #dfe3db;
+  --theme-text: #2f302c;
+  --theme-muted: #6e716a;
+  --theme-border: #e1ded6;
   --theme-accent: #68705c;
   --theme-accent-shadow: rgba(104, 112, 92, 0.2);
   --theme-shadow: rgba(83, 67, 48, 0.08);
@@ -178,7 +178,7 @@ body,
   background-image:
     radial-gradient(circle at 8% -4%, rgba(193, 169, 137, 0.14), transparent 32rem),
     radial-gradient(circle at 96% 8%, rgba(167, 190, 170, 0.16), transparent 28rem),
-    linear-gradient(180deg, rgba(250, 248, 243, 0.86) 0%, rgba(243, 241, 236, 0.92) 48%, rgba(235, 236, 231, 0.98) 100%);
+    linear-gradient(180deg, rgba(252, 250, 246, 0.88) 0%, rgba(247, 245, 240, 0.94) 48%, rgba(235, 232, 225, 0.98) 100%);
   background-attachment: fixed;
 }
 
