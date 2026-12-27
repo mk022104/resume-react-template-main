@@ -1,5 +1,14 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const TRENDS = ['most-active', 'gainers', 'losers'];
+const FALLBACK_TICKERS = [
+  ['AAPL', 'Apple', 'NASDAQ'], ['AMZN', 'Amazon', 'NASDAQ'], ['AVGO', 'Broadcom', 'NASDAQ'],
+  ['BAC', 'Bank of America', 'NYSE'], ['COST', 'Costco', 'NASDAQ'], ['DIS', 'Walt Disney', 'NYSE'],
+  ['GOOGL', 'Alphabet', 'NASDAQ'], ['JPM', 'JPMorgan Chase', 'NYSE'], ['META', 'Meta Platforms', 'NASDAQ'],
+  ['MSFT', 'Microsoft', 'NASDAQ'], ['NFLX', 'Netflix', 'NASDAQ'], ['NVDA', 'NVIDIA', 'NASDAQ'],
+  ['ORCL', 'Oracle', 'NYSE'], ['TSLA', 'Tesla', 'NASDAQ'], ['V', 'Visa', 'NYSE'], ['WMT', 'Walmart', 'NYSE'],
+];
+let quoteCache = null;
+let quoteCacheTime = 0;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -18,6 +27,40 @@ const callMarketTrend = async (trend, apiKey) => {
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.error) throw new Error(data?.error || `SerpApi returned an error (${response.status}).`);
   return data;
+};
+
+const callTickerQuote = async ([symbol, name, exchange], apiKey) => {
+  const url = new URL(SERPAPI_URL);
+  url.searchParams.set('engine', 'google_finance');
+  url.searchParams.set('q', `${symbol}:${exchange}`);
+  url.searchParams.set('hl', 'en');
+  url.searchParams.set('window', '1D');
+  url.searchParams.set('api_key', apiKey);
+  const response = await fetch(url);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.error) return null;
+  const summary = data?.summary || {};
+  const movement = summary.price_movement || {};
+  return {
+    symbol,
+    name: summary.title || name,
+    exchange,
+    price: numberOrNull(summary.extracted_price ?? summary.price),
+    change: numberOrNull(movement.value),
+    changePercent: numberOrNull(movement.percentage),
+    volume: numberOrNull(summary.volume),
+    trend: 'quote',
+    access: 'Market quote',
+    updatedAt: summary.date || data?.search_metadata?.processed_at || null,
+  };
+};
+
+const getFallbackQuotes = async (apiKey) => {
+  if (quoteCache && Date.now() - quoteCacheTime < 5 * 60 * 1000) return quoteCache;
+  const quotes = (await Promise.all(FALLBACK_TICKERS.map((ticker) => callTickerQuote(ticker, apiKey)))).filter(Boolean);
+  quoteCache = quotes;
+  quoteCacheTime = Date.now();
+  return quotes;
 };
 
 const flattenResults = (data, trend) => {
@@ -57,9 +100,13 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));
     const unique = new Map();
     responses.forEach((data, index) => flattenResults(data, TRENDS[index]).forEach((item) => {
+      if (item.exchange.startsWith('INDEX')) return;
       const key = `${item.symbol}:${item.exchange}`;
       if (!unique.has(key)) unique.set(key, item);
     }));
+    if (unique.size < 5) {
+      (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
+    }
     const rows = [...unique.values()].filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
     const direction = priceFilter === 'low-to-high' ? 1 : -1;
     rows.sort((left, right) => {
