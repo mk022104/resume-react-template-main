@@ -1,6 +1,7 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
 const YAHOO_SCREENER_URL = 'https://query2.finance.yahoo.com/v1/finance/screener/predefined/saved';
+const YAHOO_CUSTOM_SCREENER_URL = 'https://query2.finance.yahoo.com/v1/finance/screener';
 const TRENDS = ['most-active', 'gainers', 'losers'];
 const FALLBACK_TICKERS = [
   ['AAPL', 'Apple', 'NASDAQ'], ['AMZN', 'Amazon', 'NASDAQ'], ['AVGO', 'Broadcom', 'NASDAQ'],
@@ -15,6 +16,7 @@ let fiveYearQuoteCache = null;
 let fiveYearQuoteCacheTime = 0;
 let yahooUniverseCache = null;
 let yahooUniverseCacheTime = 0;
+let yahooSessionCache = null;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -159,12 +161,41 @@ const normalizeYahooUniverseQuote = (quote) => {
 
 const getYahooUniverse = async () => {
   if (yahooUniverseCache && Date.now() - yahooUniverseCacheTime < 60 * 1000) return yahooUniverseCache;
+  const getYahooSession = async () => {
+    if (yahooSessionCache && yahooSessionCache.expiresAt > Date.now()) return yahooSessionCache;
+    const cookieResponse = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const setCookie = typeof cookieResponse.headers.getSetCookie === 'function'
+      ? cookieResponse.headers.getSetCookie()
+      : [cookieResponse.headers.get('set-cookie') || ''];
+    const cookie = setCookie.map((value) => value.split(';')[0]).filter(Boolean).join('; ');
+    const crumbResponse = await fetch('https://query1.finance.yahoo.com/v1/test/getcrumb', {
+      headers: { Cookie: cookie, 'User-Agent': 'Mozilla/5.0' },
+    });
+    const crumb = (await crumbResponse.text()).trim();
+    if (!crumb || crumb.includes('<')) throw new Error('Yahoo Finance authentication could not be established.');
+    yahooSessionCache = { cookie, crumb, expiresAt: Date.now() + 10 * 60 * 1000 };
+    return yahooSessionCache;
+  };
   const fetchPage = async (offset) => {
-    const url = new URL(YAHOO_SCREENER_URL);
-    url.searchParams.set('scrIds', 'all_usa_stocks');
-    url.searchParams.set('count', '250');
-    url.searchParams.set('offset', String(offset));
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const session = await getYahooSession();
+    const url = new URL(YAHOO_CUSTOM_SCREENER_URL);
+    url.searchParams.set('crumb', session.crumb);
+    url.searchParams.set('formatted', 'false');
+    url.searchParams.set('lang', 'en-US');
+    url.searchParams.set('region', 'US');
+    url.searchParams.set('corsDomain', 'finance.yahoo.com');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Cookie: session.cookie, 'User-Agent': 'Mozilla/5.0' },
+      body: JSON.stringify({
+        offset,
+        size: 250,
+        sortField: 'ticker',
+        sortType: 'ASC',
+        quoteType: 'EQUITY',
+        query: { operator: 'AND', operands: [{ operator: 'EQ', operands: ['region', 'us'] }] },
+      }),
+    });
     const data = await response.json().catch(() => null);
     if (!response.ok || data?.finance?.error) {
       throw new Error(data?.finance?.error?.description || `Yahoo Finance stock universe request failed (${response.status}).`);
@@ -213,25 +244,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 15));
 
   try {
-    let rows;
-    let source = 'Yahoo Finance';
-    try {
-      rows = await getYahooUniverse();
-    } catch (yahooError) {
-      if (!apiKey) throw yahooError;
-      const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));
-      const unique = new Map();
-      responses.forEach((data, index) => flattenResults(data, TRENDS[index]).forEach((item) => {
-        if (item.exchange.startsWith('INDEX')) return;
-        const key = `${item.symbol}:${item.exchange}`;
-        if (!unique.has(key)) unique.set(key, item);
-      }));
-      if (unique.size < 5) {
-        (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
-      }
-      rows = [...unique.values()];
-      source = 'SerpApi Google Finance market trends fallback';
-    }
+    let rows = await getYahooUniverse();
     if (priceFilter === '5y-low' || priceFilter === '5y-high') {
       if (!apiKey) return jsonError(503, '5-year filters require SERPAPI_FINANCE_API_KEY for historical chart data.');
       const fiveYearQuotes = await getFiveYearQuotes(rows, apiKey);
@@ -258,7 +271,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     return { status: 200, body: {
       stocks: rows.slice(start, start + limit), total, page, limit,
       totalPages: Math.max(1, Math.ceil(total / limit)), priceFilter, fetchedAt: new Date().toISOString(),
-      source,
+      source: 'Yahoo Finance',
       limitedCoverage: true,
     } };
   } catch (error) {
