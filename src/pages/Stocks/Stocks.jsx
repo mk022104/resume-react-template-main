@@ -476,7 +476,7 @@ const AllUsStocksReport = () => {
       <div className="stock-universe-controls">
         <label htmlFor="all-stocks-price-filter">Price filter</label>
         <select id="all-stocks-price-filter" onChange={(event) => { setPriceFilter(event.target.value); setPage(1); }} value={priceFilter}>
-          <option value="all">All available stocks</option><option value="falling">Falling stocks</option><option value="low-to-high">Price: low to high</option><option value="high-to-low">Price: high to low</option>
+          <option value="all">All available stocks</option><option value="5y-low">5-year lows</option><option value="falling">Falling stocks</option><option value="5y-high">5-year highs</option><option value="low-to-high">Price: low to high</option><option value="high-to-low">Price: high to low</option>
         </select>
       </div>
       {status === 'loading' && <p className="stocks-message" role="status">Loading the US stock directory…</p>}
@@ -486,10 +486,10 @@ const AllUsStocksReport = () => {
           <div className="stock-universe-table-wrap">
             <table className="stock-universe-table">
               <caption className="sr-only">Detailed report of US stocks</caption>
-              <thead><tr><th scope="col">Symbol</th><th scope="col">Company</th><th scope="col">Exchange</th><th scope="col">Price</th><th scope="col">Daily change</th><th scope="col">Volume</th><th scope="col">Market category</th></tr></thead>
+              <thead><tr><th scope="col">Symbol</th><th scope="col">Company</th><th scope="col">Exchange</th><th scope="col">Price</th><th scope="col">Daily change</th><th scope="col">5-year low</th><th scope="col">5-year high</th><th scope="col">Volume</th><th scope="col">Market category</th></tr></thead>
               <tbody>{report.stocks.map((item) => (
                 <tr key={`${item.exchange}-${item.symbol}`}>
-                  <th scope="row"><button className="stock-symbol-button" onClick={() => { setSelectedStock(item); setHistoricalRange('1Y'); }} type="button">{item.symbol}</button></th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.access || 'Market quote'} · {item.trend || 'market'}</span></td>
+                  <th scope="row"><button className="stock-symbol-button" onClick={() => { setSelectedStock(item); setHistoricalRange('5Y'); }} type="button">{item.symbol}</button></th><td>{item.name}</td><td>{item.exchange}</td><td>{formatCurrency(item.price)}</td><td className={changeClass(item.changePercent)}>{formatPercent(item.changePercent)}</td><td>{formatCurrency(item.fiveYearLow)}</td><td>{formatCurrency(item.fiveYearHigh)}</td><td>{Number.isFinite(item.volume) ? formatNumber(item.volume, 0) : '—'}</td><td><span className="stock-access-badges">{item.access || 'Market quote'} · {item.trend || 'market'}</span></td>
                 </tr>
               ))}</tbody>
             </table>

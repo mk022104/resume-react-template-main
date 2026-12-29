@@ -9,6 +9,8 @@ const FALLBACK_TICKERS = [
 ];
 let quoteCache = null;
 let quoteCacheTime = 0;
+let fiveYearQuoteCache = null;
+let fiveYearQuoteCacheTime = 0;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -40,12 +42,12 @@ const callMarketTrend = async (trend, apiKey) => {
   return data;
 };
 
-const callTickerQuote = async ([symbol, name, exchange], apiKey) => {
+const callTickerQuote = async ([symbol, name, exchange], apiKey, window = '1D') => {
   const url = new URL(SERPAPI_URL);
   url.searchParams.set('engine', 'google_finance');
   url.searchParams.set('q', `${symbol}:${exchange}`);
   url.searchParams.set('hl', 'en');
-  url.searchParams.set('window', '1D');
+  url.searchParams.set('window', window);
   url.searchParams.set('api_key', apiKey);
   const response = await fetch(url);
   const data = await response.json().catch(() => null);
@@ -53,17 +55,28 @@ const callTickerQuote = async ([symbol, name, exchange], apiKey) => {
   const summary = data?.summary || {};
   const movement = summary.price_movement || {};
   const normalizedMovement = normalizeMovement(movement);
+  const graph = Array.isArray(data?.graph)
+    ? data.graph.map((point) => numberOrNull(point?.price ?? point?.extracted_price)).filter((price) => price !== null)
+    : [];
+  const fiveYearLow = graph.length ? Math.min(...graph) : null;
+  const fiveYearHigh = graph.length ? Math.max(...graph) : null;
+  const price = numberOrNull(summary.extracted_price ?? summary.price);
   return {
     symbol,
     name: summary.title || name,
     exchange,
-    price: numberOrNull(summary.extracted_price ?? summary.price),
+    price,
     change: normalizedMovement.change,
     changePercent: normalizedMovement.changePercent,
     volume: numberOrNull(summary.volume),
     trend: 'quote',
     access: 'Market quote',
     updatedAt: summary.date || data?.search_metadata?.processed_at || null,
+    fiveYearLow,
+    fiveYearHigh,
+    fiveYearChangePercent: graph.length > 1 && price !== null && graph[0]
+      ? ((price - graph[0]) / graph[0]) * 100
+      : null,
   };
 };
 
@@ -73,6 +86,21 @@ const getFallbackQuotes = async (apiKey) => {
   quoteCache = quotes;
   quoteCacheTime = Date.now();
   return quotes;
+};
+
+const getFiveYearQuotes = async (rows, apiKey) => {
+  const cacheKey = rows.map((item) => `${item.symbol}:${item.exchange}`).sort().join('|');
+  if (fiveYearQuoteCache && fiveYearQuoteCacheTime > Date.now() - 5 * 60 * 1000 && fiveYearQuoteCache.key === cacheKey) {
+    return fiveYearQuoteCache.quotes;
+  }
+  const quotes = await Promise.all(rows.map((item) => callTickerQuote(
+    [item.symbol, item.name, item.exchange],
+    apiKey,
+    '5Y',
+  )));
+  fiveYearQuoteCache = { key: cacheKey, quotes: quotes.filter(Boolean) };
+  fiveYearQuoteCacheTime = Date.now();
+  return fiveYearQuoteCache.quotes;
 };
 
 const flattenResults = (data, trend) => {
@@ -105,7 +133,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
   const apiKey = process.env.SERPAPI_FINANCE_API_KEY;
   if (!apiKey) return jsonError(503, 'All US stocks requires SERPAPI_FINANCE_API_KEY in the server environment.');
   const priceFilter = String(query.priceFilter || 'all');
-  if (!['all', 'falling', 'low-to-high', 'high-to-low'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
+  if (!['all', 'falling', 'low-to-high', 'high-to-low', '5y-low', '5y-high'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(10, Number.parseInt(query.limit, 10) || 50));
 
@@ -120,10 +148,25 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     if (unique.size < 5) {
       (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
     }
-    const rows = [...unique.values()].filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
-    const direction = priceFilter === 'low-to-high' ? 1 : -1;
+    let rows = [...unique.values()];
+    if (priceFilter === '5y-low' || priceFilter === '5y-high') {
+      const fiveYearQuotes = await getFiveYearQuotes(rows, apiKey);
+      const historicalBySymbol = new Map(fiveYearQuotes.map((item) => [`${item.symbol}:${item.exchange}`, item]));
+      rows = rows.map((item) => ({ ...item, ...(historicalBySymbol.get(`${item.symbol}:${item.exchange}`) || {}) }));
+    }
+    rows = rows.filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
+    const direction = priceFilter === 'low-to-high' || priceFilter === '5y-low' ? 1 : -1;
     rows.sort((left, right) => {
       if (priceFilter === 'all' || priceFilter === 'falling') return String(left.symbol).localeCompare(String(right.symbol));
+      if (priceFilter === '5y-low' || priceFilter === '5y-high') {
+        const leftDistance = left.price !== null && left.fiveYearLow !== null && left.fiveYearHigh !== null
+          ? (left.price - left.fiveYearLow) / Math.max(0.01, left.fiveYearHigh - left.fiveYearLow)
+          : null;
+        const rightDistance = right.price !== null && right.fiveYearLow !== null && right.fiveYearHigh !== null
+          ? (right.price - right.fiveYearLow) / Math.max(0.01, right.fiveYearHigh - right.fiveYearLow)
+          : null;
+        return ((leftDistance ?? (priceFilter === '5y-low' ? Infinity : -Infinity)) - (rightDistance ?? (priceFilter === '5y-low' ? Infinity : -Infinity))) * direction;
+      }
       return ((left.price ?? Infinity) - (right.price ?? Infinity)) * direction;
     });
     const total = rows.length;
