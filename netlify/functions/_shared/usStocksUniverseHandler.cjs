@@ -175,7 +175,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
   const priceFilter = String(query.priceFilter || 'all');
   if (!['all', 'falling', 'low-to-high', 'high-to-low', '5y-low', '5y-high'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(10, Number.parseInt(query.limit, 10) || 50));
+  const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 15));
 
   try {
     const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));

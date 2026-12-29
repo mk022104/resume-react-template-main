@@ -1,4 +1,4 @@
-export const getUsStocks = async ({ priceFilter = 'all', page = 1, limit = 50, signal } = {}) => {
+export const getUsStocks = async ({ priceFilter = 'all', page = 1, limit = 15, signal } = {}) => {
   const params = new URLSearchParams({ priceFilter, page: String(page), limit: String(limit) });
   const response = await fetch(`/api/stocks?view=all-us-stocks&${params.toString()}`, { signal });
   const data = await response.json().catch(() => null);
