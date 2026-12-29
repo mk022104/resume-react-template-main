@@ -1,5 +1,6 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
+const YAHOO_SCREENER_URL = 'https://query2.finance.yahoo.com/v1/finance/screener/predefined/saved';
 const TRENDS = ['most-active', 'gainers', 'losers'];
 const FALLBACK_TICKERS = [
   ['AAPL', 'Apple', 'NASDAQ'], ['AMZN', 'Amazon', 'NASDAQ'], ['AVGO', 'Broadcom', 'NASDAQ'],
@@ -14,6 +15,8 @@ let fiveYearQuoteCache = null;
 let fiveYearQuoteCacheTime = 0;
 let yahooQuoteCache = null;
 let yahooQuoteCacheTime = 0;
+let yahooUniverseCache = null;
+let yahooUniverseCacheTime = 0;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -143,6 +146,47 @@ const getYahooQuotes = async (rows) => {
   return quotes;
 };
 
+const normalizeYahooUniverseQuote = (quote) => {
+  const price = numberOrNull(quote?.regularMarketPrice);
+  const change = numberOrNull(quote?.regularMarketChange);
+  const changePercent = numberOrNull(quote?.regularMarketChangePercent);
+  if (!quote?.symbol || price === null) return null;
+  return {
+    symbol: quote.symbol,
+    name: quote.longName || quote.shortName || quote.symbol,
+    exchange: quote.fullExchangeName || quote.exchange || 'US',
+    price,
+    change,
+    changePercent,
+    volume: numberOrNull(quote.regularMarketVolume),
+    averageVolume: numberOrNull(quote.averageDailyVolume3Month),
+    marketCap: numberOrNull(quote.marketCap),
+    week52Low: numberOrNull(quote.fiftyTwoWeekLow),
+    week52High: numberOrNull(quote.fiftyTwoWeekHigh),
+    currency: quote.currency || 'USD',
+    trend: 'yahoo-finance',
+    access: 'Yahoo Finance quote',
+    updatedAt: quote.regularMarketTime ? new Date(quote.regularMarketTime * 1000).toISOString() : null,
+  };
+};
+
+const getYahooUniverse = async () => {
+  if (yahooUniverseCache && Date.now() - yahooUniverseCacheTime < 60 * 1000) return yahooUniverseCache;
+  const url = new URL(YAHOO_SCREENER_URL);
+  url.searchParams.set('scrIds', 'all_usa_stocks');
+  url.searchParams.set('count', '250');
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.finance?.error) throw new Error(data?.finance?.error?.description || 'Yahoo Finance stock universe could not be loaded.');
+  const quotes = Array.isArray(data?.finance?.result?.[0]?.quotes)
+    ? data.finance.result[0].quotes.map(normalizeYahooUniverseQuote).filter(Boolean)
+    : [];
+  if (quotes.length < 5) throw new Error('Yahoo Finance returned too few US stocks.');
+  yahooUniverseCache = quotes;
+  yahooUniverseCacheTime = Date.now();
+  return quotes;
+};
+
 const flattenResults = (data, trend) => {
   const source = [
     ...(Array.isArray(data?.stocks) ? data.stocks : []),
@@ -171,25 +215,33 @@ const flattenResults = (data, trend) => {
 
 const handleUsStocksUniverseRequest = async ({ query = {} }) => {
   const apiKey = process.env.SERPAPI_FINANCE_API_KEY;
-  if (!apiKey) return jsonError(503, 'All US stocks requires SERPAPI_FINANCE_API_KEY in the server environment.');
   const priceFilter = String(query.priceFilter || 'all');
   if (!['all', 'falling', 'low-to-high', 'high-to-low', '5y-low', '5y-high'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 15));
 
   try {
-    const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));
-    const unique = new Map();
-    responses.forEach((data, index) => flattenResults(data, TRENDS[index]).forEach((item) => {
-      if (item.exchange.startsWith('INDEX')) return;
-      const key = `${item.symbol}:${item.exchange}`;
-      if (!unique.has(key)) unique.set(key, item);
-    }));
-    if (unique.size < 5) {
-      (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
+    let rows;
+    let source = 'Yahoo Finance US stock screener';
+    try {
+      rows = await getYahooUniverse();
+    } catch (yahooError) {
+      if (!apiKey) throw yahooError;
+      const responses = await Promise.all(TRENDS.map((trend) => callMarketTrend(trend, apiKey).catch(() => null)));
+      const unique = new Map();
+      responses.forEach((data, index) => flattenResults(data, TRENDS[index]).forEach((item) => {
+        if (item.exchange.startsWith('INDEX')) return;
+        const key = `${item.symbol}:${item.exchange}`;
+        if (!unique.has(key)) unique.set(key, item);
+      }));
+      if (unique.size < 5) {
+        (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
+      }
+      rows = [...unique.values()];
+      source = 'SerpApi Google Finance market trends (Yahoo fallback unavailable)';
     }
-    let rows = [...unique.values()];
     if (priceFilter === '5y-low' || priceFilter === '5y-high') {
+      if (!apiKey) return jsonError(503, '5-year filters require SERPAPI_FINANCE_API_KEY for historical chart data.');
       const fiveYearQuotes = await getFiveYearQuotes(rows, apiKey);
       const historicalBySymbol = new Map(fiveYearQuotes.map((item) => [`${item.symbol}:${item.exchange}`, item]));
       rows = rows.map((item) => ({ ...item, ...(historicalBySymbol.get(`${item.symbol}:${item.exchange}`) || {}) }));
@@ -218,9 +270,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     return { status: 200, body: {
       stocks: rows.slice(start, start + limit), total, page, limit,
       totalPages: Math.max(1, Math.ceil(total / limit)), priceFilter, fetchedAt: new Date().toISOString(),
-      source: priceFilter === 'low-to-high' || priceFilter === 'high-to-low'
-        ? 'Yahoo Finance prices with SerpApi US market universe'
-        : 'SerpApi Google Finance market trends',
+      source,
       limitedCoverage: true,
     } };
   } catch (error) {
