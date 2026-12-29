@@ -2,6 +2,7 @@ const SERPAPI_URL = 'https://serpapi.com/search.json';
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
 const YAHOO_SCREENER_URL = 'https://query2.finance.yahoo.com/v1/finance/screener/predefined/saved';
 const YAHOO_CUSTOM_SCREENER_URL = 'https://query2.finance.yahoo.com/v1/finance/screener';
+const YAHOO_RANGE_DAYS = { '1M': 35, '3M': 100, '1Y': 370, '5Y': 1830, MAX: 3650 };
 const TRENDS = ['most-active', 'gainers', 'losers'];
 const FALLBACK_TICKERS = [
   ['AAPL', 'Apple', 'NASDAQ'], ['AMZN', 'Amazon', 'NASDAQ'], ['AVGO', 'Broadcom', 'NASDAQ'],
@@ -210,6 +211,46 @@ const getYahooUniverse = async () => {
   return quotes;
 };
 
+const getYahooHistoricalBars = async (symbol, range = '1M') => {
+  const days = YAHOO_RANGE_DAYS[range] || YAHOO_RANGE_DAYS['1M'];
+  const url = new URL(`${YAHOO_CHART_URL}/${encodeURIComponent(symbol)}`);
+  url.searchParams.set('period1', String(Math.floor((Date.now() - days * 24 * 60 * 60 * 1000) / 1000)));
+  url.searchParams.set('period2', String(Math.floor(Date.now() / 1000)));
+  url.searchParams.set('interval', '1d');
+  url.searchParams.set('events', 'history');
+  const response = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' } });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.chart?.error) {
+    throw new Error(data?.chart?.error?.description || `Yahoo Finance could not load ${symbol} history.`);
+  }
+  const result = data?.chart?.result?.[0];
+  const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
+  const quote = result?.indicators?.quote?.[0] || {};
+  return {
+    symbol,
+    range,
+    bars: timestamps.map((timestamp, index) => ({
+      timestamp: new Date(timestamp * 1000).toISOString(),
+      open: numberOrNull(quote.open?.[index]),
+      high: numberOrNull(quote.high?.[index]),
+      low: numberOrNull(quote.low?.[index]),
+      close: numberOrNull(quote.close?.[index]),
+      volume: numberOrNull(quote.volume?.[index]),
+    })).filter((bar) => bar.close !== null),
+    feed: 'Yahoo Finance',
+  };
+};
+
+const handleYahooBarsRequest = async ({ query = {} }) => {
+  const symbol = String(query.symbol || '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9.-]{0,11}$/.test(symbol)) return jsonError(400, 'Enter a valid stock symbol.');
+  try {
+    return { status: 200, body: await getYahooHistoricalBars(symbol, query.range) };
+  } catch (error) {
+    return jsonError(502, error.message || 'Yahoo Finance historical data could not be loaded.');
+  }
+};
+
 const flattenResults = (data, trend) => {
   const source = [
     ...(Array.isArray(data?.stocks) ? data.stocks : []),
@@ -280,3 +321,4 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
 };
 
 module.exports = handleUsStocksUniverseRequest;
+module.exports.handleYahooBarsRequest = handleYahooBarsRequest;
