@@ -13,8 +13,6 @@ let quoteCache = null;
 let quoteCacheTime = 0;
 let fiveYearQuoteCache = null;
 let fiveYearQuoteCacheTime = 0;
-let yahooQuoteCache = null;
-let yahooQuoteCacheTime = 0;
 let yahooUniverseCache = null;
 let yahooUniverseCacheTime = 0;
 
@@ -135,17 +133,6 @@ const callYahooQuote = async (item) => {
   }
 };
 
-const getYahooQuotes = async (rows) => {
-  const cacheKey = rows.map((item) => `${item.symbol}:${item.exchange}`).sort().join('|');
-  if (yahooQuoteCache && yahooQuoteCacheTime > Date.now() - 60 * 1000 && yahooQuoteCache.key === cacheKey) {
-    return yahooQuoteCache.quotes;
-  }
-  const quotes = await Promise.all(rows.map((item) => callYahooQuote(item)));
-  yahooQuoteCache = { key: cacheKey, quotes };
-  yahooQuoteCacheTime = Date.now();
-  return quotes;
-};
-
 const normalizeYahooUniverseQuote = (quote) => {
   const price = numberOrNull(quote?.regularMarketPrice);
   const change = numberOrNull(quote?.regularMarketChange);
@@ -238,17 +225,13 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
         (await getFallbackQuotes(apiKey)).forEach((item) => unique.set(`${item.symbol}:${item.exchange}`, item));
       }
       rows = [...unique.values()];
-      source = 'SerpApi Google Finance market trends (Yahoo fallback unavailable)';
+      source = 'SerpApi Google Finance market trends fallback';
     }
     if (priceFilter === '5y-low' || priceFilter === '5y-high') {
       if (!apiKey) return jsonError(503, '5-year filters require SERPAPI_FINANCE_API_KEY for historical chart data.');
       const fiveYearQuotes = await getFiveYearQuotes(rows, apiKey);
       const historicalBySymbol = new Map(fiveYearQuotes.map((item) => [`${item.symbol}:${item.exchange}`, item]));
       rows = rows.map((item) => ({ ...item, ...(historicalBySymbol.get(`${item.symbol}:${item.exchange}`) || {}) }));
-    }
-    if (priceFilter === 'low-to-high' || priceFilter === 'high-to-low') {
-      const yahooQuotes = await getYahooQuotes(rows);
-      rows = rows.map((item, index) => ({ ...item, ...(yahooQuotes[index] || {}) }));
     }
     rows = rows.filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
     const direction = priceFilter === 'low-to-high' || priceFilter === '5y-low' ? 1 : -1;
