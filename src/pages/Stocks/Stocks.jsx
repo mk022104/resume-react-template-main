@@ -471,7 +471,7 @@ const AllUsStocksReport = () => {
           <h2 id="all-us-stocks-title">All US stocks</h2>
           <p className="stock-updated">US market quotes returned by the same SerpApi provider used by Stock overview.</p>
         </div>
-        {report && <strong className="stock-universe-count">{formatNumber(report.total, 0)} stocks</strong>}
+        {report && <strong className="stock-universe-count">{formatNumber(report.total, 0)} stocks · {formatNumber(report.limit, 0)} per page</strong>}
       </div>
       <div className="stock-universe-controls">
         <label htmlFor="all-stocks-price-filter">Price filter</label>

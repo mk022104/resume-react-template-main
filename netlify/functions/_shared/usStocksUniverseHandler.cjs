@@ -1,4 +1,5 @@
 const SERPAPI_URL = 'https://serpapi.com/search.json';
+const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
 const TRENDS = ['most-active', 'gainers', 'losers'];
 const FALLBACK_TICKERS = [
   ['AAPL', 'Apple', 'NASDAQ'], ['AMZN', 'Amazon', 'NASDAQ'], ['AVGO', 'Broadcom', 'NASDAQ'],
@@ -11,6 +12,8 @@ let quoteCache = null;
 let quoteCacheTime = 0;
 let fiveYearQuoteCache = null;
 let fiveYearQuoteCacheTime = 0;
+let yahooQuoteCache = null;
+let yahooQuoteCacheTime = 0;
 
 const jsonError = (status, error) => ({ status, body: { error } });
 const numberOrNull = (value) => {
@@ -103,6 +106,43 @@ const getFiveYearQuotes = async (rows, apiKey) => {
   return fiveYearQuoteCache.quotes;
 };
 
+const callYahooQuote = async (item) => {
+  try {
+    const url = new URL(`${YAHOO_CHART_URL}/${encodeURIComponent(item.symbol)}`);
+    url.searchParams.set('range', '1d');
+    url.searchParams.set('interval', '1d');
+    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.chart?.error) return null;
+    const meta = data?.chart?.result?.[0]?.meta || {};
+    const price = numberOrNull(meta.regularMarketPrice ?? meta.previousClose);
+    const previousClose = numberOrNull(meta.previousClose ?? meta.chartPreviousClose);
+    const change = price !== null && previousClose !== null ? price - previousClose : null;
+    return {
+      price,
+      change,
+      changePercent: change !== null && previousClose ? (change / previousClose) * 100 : null,
+      volume: numberOrNull(meta.regularMarketVolume),
+      currency: meta.currency || null,
+      yahooExchange: meta.exchangeName || null,
+      quoteSource: 'Yahoo Finance',
+    };
+  } catch (error) {
+    return null;
+  }
+};
+
+const getYahooQuotes = async (rows) => {
+  const cacheKey = rows.map((item) => `${item.symbol}:${item.exchange}`).sort().join('|');
+  if (yahooQuoteCache && yahooQuoteCacheTime > Date.now() - 60 * 1000 && yahooQuoteCache.key === cacheKey) {
+    return yahooQuoteCache.quotes;
+  }
+  const quotes = await Promise.all(rows.map((item) => callYahooQuote(item)));
+  yahooQuoteCache = { key: cacheKey, quotes };
+  yahooQuoteCacheTime = Date.now();
+  return quotes;
+};
+
 const flattenResults = (data, trend) => {
   const source = [
     ...(Array.isArray(data?.stocks) ? data.stocks : []),
@@ -154,6 +194,10 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
       const historicalBySymbol = new Map(fiveYearQuotes.map((item) => [`${item.symbol}:${item.exchange}`, item]));
       rows = rows.map((item) => ({ ...item, ...(historicalBySymbol.get(`${item.symbol}:${item.exchange}`) || {}) }));
     }
+    if (priceFilter === 'low-to-high' || priceFilter === 'high-to-low') {
+      const yahooQuotes = await getYahooQuotes(rows);
+      rows = rows.map((item, index) => ({ ...item, ...(yahooQuotes[index] || {}) }));
+    }
     rows = rows.filter((item) => priceFilter !== 'falling' || (item.changePercent !== null && item.changePercent < 0));
     const direction = priceFilter === 'low-to-high' || priceFilter === '5y-low' ? 1 : -1;
     rows.sort((left, right) => {
@@ -174,7 +218,10 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     return { status: 200, body: {
       stocks: rows.slice(start, start + limit), total, page, limit,
       totalPages: Math.max(1, Math.ceil(total / limit)), priceFilter, fetchedAt: new Date().toISOString(),
-      source: 'SerpApi Google Finance market trends', limitedCoverage: true,
+      source: priceFilter === 'low-to-high' || priceFilter === 'high-to-low'
+        ? 'Yahoo Finance prices with SerpApi US market universe'
+        : 'SerpApi Google Finance market trends',
+      limitedCoverage: true,
     } };
   } catch (error) {
     return jsonError(502, error.message || 'All US stocks could not be loaded.');
