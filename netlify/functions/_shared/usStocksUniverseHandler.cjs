@@ -159,15 +159,20 @@ const normalizeYahooUniverseQuote = (quote) => {
 
 const getYahooUniverse = async () => {
   if (yahooUniverseCache && Date.now() - yahooUniverseCacheTime < 60 * 1000) return yahooUniverseCache;
-  const url = new URL(YAHOO_SCREENER_URL);
-  url.searchParams.set('scrIds', 'all_usa_stocks');
-  url.searchParams.set('count', '250');
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || data?.finance?.error) throw new Error(data?.finance?.error?.description || 'Yahoo Finance stock universe could not be loaded.');
-  const quotes = Array.isArray(data?.finance?.result?.[0]?.quotes)
-    ? data.finance.result[0].quotes.map(normalizeYahooUniverseQuote).filter(Boolean)
-    : [];
+  const fetchPage = async (offset) => {
+    const url = new URL(YAHOO_SCREENER_URL);
+    url.searchParams.set('scrIds', 'all_usa_stocks');
+    url.searchParams.set('count', '250');
+    url.searchParams.set('offset', String(offset));
+    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.finance?.error) {
+      throw new Error(data?.finance?.error?.description || `Yahoo Finance stock universe request failed (${response.status}).`);
+    }
+    return Array.isArray(data?.finance?.result?.[0]?.quotes) ? data.finance.result[0].quotes : [];
+  };
+  const pages = await Promise.all([fetchPage(0), fetchPage(250)]);
+  const quotes = pages.flat().map(normalizeYahooUniverseQuote).filter(Boolean);
   if (quotes.length < 5) throw new Error('Yahoo Finance returned too few US stocks.');
   yahooUniverseCache = quotes;
   yahooUniverseCacheTime = Date.now();
@@ -209,7 +214,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
 
   try {
     let rows;
-    let source = 'Yahoo Finance US stock screener';
+    let source = 'Yahoo Finance';
     try {
       rows = await getYahooUniverse();
     } catch (yahooError) {
