@@ -6,7 +6,7 @@ module.exports = async function stocks(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
 
   try {
-    if ((req.query || {}).view === 'yahoo-bars') {
+    if (['charts', 'yahoo-bars'].includes((req.query || {}).view)) {
       const result = await handleYahooBarsRequest({ query: req.query || {} });
       return res.status(result.status).json(result.body);
     }

@@ -1,5 +1,8 @@
 export const getStockSnapshot = async (symbol, { signal } = {}) => {
-  const params = new URLSearchParams({ symbol: symbol.trim().toUpperCase() });
+  const params = new URLSearchParams({
+    view: 'overview',
+    symbol: symbol.trim().toUpperCase(),
+  });
   const response = await fetch(`/api/stocks?${params.toString()}`, { signal });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -14,7 +17,7 @@ export const getStockSnapshot = async (symbol, { signal } = {}) => {
 export const getStockBars = async (symbol, range = '1M', { signal } = {}) => {
   const params = new URLSearchParams({
     symbol: symbol.trim().toUpperCase(),
-    view: 'yahoo-bars',
+    view: 'charts',
     range,
   });
   const response = await fetch(`/api/stocks?${params.toString()}`, { signal });

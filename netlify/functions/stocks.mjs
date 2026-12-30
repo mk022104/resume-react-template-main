@@ -9,7 +9,7 @@ export default async (request) => {
     body = await request.json().catch(() => null);
   }
   const query = Object.fromEntries(url.searchParams);
-  if (query.view === 'yahoo-bars') {
+  if (['charts', 'yahoo-bars'].includes(query.view)) {
     const result = await handleYahooBarsRequest({ query });
     return new Response(JSON.stringify(result.body), {
       status: result.status,

@@ -232,7 +232,7 @@ const handleSerpApiFinanceRequest = async ({ method, query, body }) => {
       return jsonError(error.status || 502, error.message);
     }
   }
-  const symbol = normalizeSymbol(request.symbol || request.q || (request.view === 'movers' ? 'SPY' : ''));
+  const symbol = normalizeSymbol(request.symbol || request.q);
   if (!SYMBOL_PATTERN.test(symbol)) {
     return jsonError(400, 'Enter a valid stock symbol, such as AAPL or TSLA.');
   }
