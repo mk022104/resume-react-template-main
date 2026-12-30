@@ -279,6 +279,7 @@ const flattenResults = (data, trend) => {
 
 const handleUsStocksUniverseRequest = async ({ query = {} }) => {
   const apiKey = process.env.SERPAPI_FINANCE_API_KEY;
+  const search = String(query.search || '').trim().toLowerCase();
   const priceFilter = String(query.priceFilter || 'all');
   if (!['all', 'falling', 'low-to-high', 'high-to-low', '5y-low', '5y-high'].includes(priceFilter)) return jsonError(400, 'Unsupported price filter.');
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
@@ -286,6 +287,9 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
 
   try {
     let rows = await getYahooUniverse();
+    if (search) {
+      rows = rows.filter((item) => `${item.symbol} ${item.name} ${item.exchange}`.toLowerCase().includes(search));
+    }
     if (priceFilter === '5y-low' || priceFilter === '5y-high') {
       if (!apiKey) return jsonError(503, '5-year filters require SERPAPI_FINANCE_API_KEY for historical chart data.');
       const fiveYearQuotes = await getFiveYearQuotes(rows, apiKey);
@@ -310,7 +314,7 @@ const handleUsStocksUniverseRequest = async ({ query = {} }) => {
     const total = rows.length;
     const start = (page - 1) * limit;
     return { status: 200, body: {
-      stocks: rows.slice(start, start + limit), total, page, limit,
+      stocks: rows.slice(start, start + limit), total, page, limit, search,
       totalPages: Math.max(1, Math.ceil(total / limit)), priceFilter, fetchedAt: new Date().toISOString(),
       source: 'Yahoo Finance',
       limitedCoverage: true,
